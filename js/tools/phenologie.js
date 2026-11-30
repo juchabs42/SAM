@@ -36,8 +36,31 @@ const TEMPLATE = `<div class="tool-main">
       <div class="active-actions">
         <button id="configurationBtn" class="secondary" type="button">Configuration</button>
       </div>
+      <button id="quickObsBtn" class="sam-filter-action quick-obs-btn hidden" type="button"><span class="sam-filter-action-plus" aria-hidden="true">+</span>Observation</button>
       <button id="newParcelBtn" class="sam-filter-action hidden" type="button"><span class="sam-filter-action-plus" aria-hidden="true">+</span>Nouvelle parcelle</button>
     </section>
+
+    <dialog id="quickObsDialog" class="quick-obs-dialog" aria-labelledby="quickObsTitle">
+      <form id="quickObsForm" method="dialog" novalidate>
+        <div class="quick-obs-head">
+          <div><p class="eyebrow">Terrain</p><h2 id="quickObsTitle">Nouvelle observation</h2></div>
+          <button type="button" class="quick-obs-close" data-quick-close aria-label="Fermer">×</button>
+        </div>
+        <label>Parcelle<select id="quickObsParcel"></select></label>
+        <p class="hint" id="quickObsLast"></p>
+        <div class="quick-obs-grid">
+          <label>Date<input id="quickObsDate" type="date"></label>
+          <label>Pourcentage de bourgeons atteints<select id="quickObsPct"><option value="25">25 %</option><option value="50" selected>50 % — stade atteint</option><option value="75">75 %</option></select></label>
+        </div>
+        <label>Stade observé<select id="quickObsStage"></select></label>
+        <p class="quick-obs-msg" id="quickObsMsg" role="status"></p>
+        <div class="quick-obs-actions">
+          <button type="button" class="secondary" data-quick-close>Fermer</button>
+          <button type="button" class="secondary" id="quickObsNext">Enregistrer et parcelle suivante</button>
+          <button type="submit" id="quickObsSave">Enregistrer</button>
+        </div>
+      </form>
+    </dialog>
 
     <div class="tabs" role="tablist" aria-label="Vues du suivi phénologique">
       <button id="dashboardTabBtn" class="tab-button" type="button" role="tab" aria-selected="false" aria-controls="dashboardView">Suivi actuel</button>
@@ -365,10 +388,89 @@ function bindElements() {
   els.main = root.querySelector('.tool-main');
   // « Nouvelle parcelle » s'affiche dans la barre du haut, à côté de la période.
   const slot = ctx.filterActions?.();
+  quickObsBtn = root.querySelector('#quickObsBtn');
+  if (slot && quickObsBtn) slot.appendChild(quickObsBtn);
   if (slot && els.newParcelBtn) slot.appendChild(els.newParcelBtn);
 }
 
+// -----------------------------------------------------------------------------
+// Observation rapide : dès l'ouverture de l'outil (admin), sans passer par l'onglet Suivi
+// -----------------------------------------------------------------------------
+const q = id => root.querySelector(`#${id}`);
+let quickObsBtn = null;
+const stageLabel = id => STAGE_META.find(s => s.id === id)?.label || id;
+
+function quickParcels() {
+  return [...state.parcels].sort((a, b) => (a.exploitation || '').localeCompare(b.exploitation || '', 'fr') || (a.name || '').localeCompare(b.name || '', 'fr'));
+}
+
+function quickShowLast() {
+  const p = state.parcels.find(x => x.id === q('quickObsParcel').value);
+  const obs = [...(p?.observations || [])].sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+  const variety = p?.variety === 'other' ? (p.customVarietyName || '') : (VARIETIES.find(v => v.id === p?.variety)?.label || '');
+  q('quickObsLast').textContent = p ? `${variety ? `${variety} · ` : ''}${obs ? `Dernière observation : ${stageLabel(obs.stage)} (${obs.percentage ?? 50} %) le ${new Date(`${obs.date}T12:00`).toLocaleDateString('fr-FR')}` : 'Aucune observation sur cette parcelle.'}` : '';
+  // Stade proposé : celui de la dernière observation
+  if (obs?.stage && STAGE_META.some(s => s.id === obs.stage)) q('quickObsStage').value = obs.stage;
+}
+
+function openQuickObservation() {
+  if (!canEdit()) return toast('Connexion administrateur nécessaire pour ajouter une observation.');
+  const parcels = quickParcels();
+  if (!parcels.length) return toast('Créez d’abord une parcelle (Nouvelle parcelle).');
+  const groups = [...new Set(parcels.map(p => p.exploitation || 'Sans exploitation'))];
+  q('quickObsParcel').innerHTML = groups.map(g => `<optgroup label="${escapeHtml(g)}">${parcels.filter(p => (p.exploitation || 'Sans exploitation') === g).map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('')}</optgroup>`).join('');
+  q('quickObsParcel').value = activeParcel()?.id || parcels[0].id;
+  q('quickObsStage').innerHTML = STAGE_META.map(stage => `<option value="${stage.id}">${stage.label}</option>`).join('');
+  q('quickObsDate').value = new Date().toLocaleDateString('sv-SE');
+  q('quickObsPct').value = '50';
+  q('quickObsMsg').textContent = '';
+  quickShowLast();
+  q('quickObsDialog').showModal();
+  q('quickObsParcel').focus();
+}
+
+async function saveQuickObservation(next) {
+  const id = q('quickObsParcel').value;
+  const date = q('quickObsDate').value;
+  if (!id) return;
+  if (!date) { q('quickObsMsg').textContent = 'Choisissez une date.'; return; }
+  const buttons = [q('quickObsSave'), q('quickObsNext')];
+  buttons.forEach(b => { b.disabled = true; });
+  try {
+    // La parcelle choisie devient la parcelle active, puis l'ajout habituel (recalage, météo, hors connexion)
+    state.activeParcelId = id;
+    persistState();
+    renderExploitationSelect();
+    renderParcelSelect();
+    loadParcelIntoForm();
+    els.observationDate.value = date;
+    els.observationStage.value = q('quickObsStage').value;
+    els.observationPercentage.value = q('quickObsPct').value;
+    const saved = await addObservation();
+    const name = state.parcels.find(p => p.id === id)?.name || '';
+    if (!saved) { q('quickObsMsg').textContent = 'Observation non enregistrée : réessayez.'; return; }
+    if (!next) { q('quickObsDialog').close(); return; }
+    const list = quickParcels();
+    const i = list.findIndex(p => p.id === id);
+    const following = list[i + 1];
+    q('quickObsMsg').textContent = following ? `Enregistrée pour ${name}. Parcelle suivante : ${following.name}.` : `Enregistrée pour ${name}. C’était la dernière parcelle de la liste.`;
+    if (following) { q('quickObsParcel').value = following.id; quickShowLast(); }
+  } finally {
+    buttons.forEach(b => { b.disabled = false; });
+  }
+}
+
+function bindQuickObservation() {
+  quickObsBtn?.addEventListener('click', openQuickObservation);
+  q('quickObsParcel').addEventListener('change', quickShowLast);
+  q('quickObsForm').addEventListener('submit', event => { event.preventDefault(); saveQuickObservation(false); });
+  q('quickObsNext').addEventListener('click', () => saveQuickObservation(true));
+  q('quickObsDialog').querySelectorAll('[data-quick-close]').forEach(b => b.addEventListener('click', () => q('quickObsDialog').close()));
+  q('quickObsDialog').addEventListener('click', event => { if (event.target === q('quickObsDialog')) q('quickObsDialog').close(); });
+}
+
 function bindEvents() {
+  bindQuickObservation();
   els.exploitationSelect.addEventListener('change', handleExploitationChange);
   els.parcelSelect.addEventListener('change', async () => {
     state.activeParcelId = els.parcelSelect.value;
@@ -729,19 +831,21 @@ async function addObservation() {
     loadParcelIntoForm();
     updateSyncBadge();
     toast('Observation enregistrée hors connexion.');
-    return;
+    return true;
   }
 
   const obsSaved = await syncObservationToSupabase(p.id, observation, { queueOnNetworkError: true });
-  if (!obsSaved) return;
+  if (!obsSaved) return false;
   await loadRemoteData();
   renderExploitationSelect();
   renderParcelSelect();
   loadParcelIntoForm();
   loadCachedWeather();
-  await refreshWeather(true);
   updateSyncBadge();
   toast('Observation ajoutée.');
+  // Recalcul météo en arrière-plan : la saisie suivante n'attend pas
+  refreshWeather(true).catch(err => console.error(err));
+  return true;
 }
 
 async function removeObservation(id) {
@@ -923,7 +1027,7 @@ async function refreshWeather(force) {
     if (forecastRes && !forecastRes.ok) throw new Error('Prévisions indisponibles');
     const history = histRes ? await histRes.json() : { daily: { time: [], temperature_2m_min: [], temperature_2m_max: [] } };
     const forecast = forecastRes ? await forecastRes.json() : { daily: { time: [] } };
-    if (ctx.scope.disposed) return;
+    if (ctx.scope.disposed || state.activeParcelId !== p.id) return;
     activeWeather = mergeWeather(history.daily, forecast.daily, today);
     const stamp = new Date().toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
     saveWeatherCache(activeWeather, p, stamp);
@@ -1554,6 +1658,7 @@ function setEditMode() {
 
   if (els.newParcelBtn) els.newParcelBtn.classList.toggle('hidden', !editable);
   if (els.configurationBtn) els.configurationBtn.classList.toggle('hidden', !editable);
+  quickObsBtn?.classList.toggle('hidden', !editable);
 
   if (supabaseConfigured && !isAdmin) {
     els.dashboardTabBtn.classList.add('hidden');

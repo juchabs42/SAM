@@ -856,3 +856,20 @@
 /* Intégration dans SAM Outils */
 .tool-phenologie .card, .tool-phenologie .hero-card { border-radius: 12px; }
 .tool-phenologie .card { box-shadow: var(--sam-shadow-sm); border: 1px solid var(--sam-line); }
+
+/* Observation rapide (admin) */
+.tool-phenologie .quick-obs-dialog { width: min(520px, calc(100vw - 24px)); padding: 0; border: 0; border-radius: 16px; box-shadow: 0 24px 70px rgba(15, 23, 42, .3); }
+.tool-phenologie .quick-obs-dialog::backdrop { background: rgba(15, 23, 42, .5); }
+.tool-phenologie .quick-obs-dialog form { display: grid; gap: 12px; padding: 20px; }
+.tool-phenologie .quick-obs-dialog label { display: grid; gap: 6px; font-weight: 600; font-size: .88rem; }
+.tool-phenologie .quick-obs-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.tool-phenologie .quick-obs-head h2 { margin: 2px 0 0; font-size: 1.2rem; }
+.tool-phenologie .quick-obs-close { width: 38px; height: 38px; padding: 0; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: inherit; font-size: 1.3rem; }
+.tool-phenologie .quick-obs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tool-phenologie .quick-obs-dialog .hint { margin: -4px 0 0; }
+.tool-phenologie .quick-obs-msg { min-height: 1.2em; margin: 0; color: var(--sam-red-700, #a20117); font-size: .86rem; font-weight: 600; }
+.tool-phenologie .quick-obs-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+@media (max-width: 600px) {
+  .tool-phenologie .quick-obs-grid { grid-template-columns: 1fr; }
+  .tool-phenologie .quick-obs-actions button { flex: 1 1 100%; }
+}
