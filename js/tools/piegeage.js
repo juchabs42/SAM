@@ -12,12 +12,18 @@ const TEMPLATE = `  <div class="tool-main">
       </div>
       <div id="adminActions" class="admin-actions hidden">
         <button class="primary-button" id="newObservationButton" type="button">+ Relevé</button>
-        <button class="secondary-button" id="newCampaignButton" type="button">+ Campagne</button>
-        <button class="secondary-button" id="newParcelButton" type="button">+ Parcelle</button>
-        <button class="secondary-button" id="newTrapButton" type="button">+ Piège</button>
         <button class="secondary-button" id="newInterventionButton" type="button">+ Intervention</button>
-        <button class="secondary-button" id="speciesButton" type="button">Espèces</button>
-        <button class="secondary-button" id="archivesButton" type="button">Archives</button>
+        <button class="secondary-button" id="newCampaignButton" type="button">Nouvelle campagne</button>
+        <div class="pg-menu" id="manageMenuWrap">
+          <button class="secondary-button pg-menu-toggle" id="manageButton" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="manageMenu">Gérer <span aria-hidden="true">▾</span></button>
+          <div class="pg-menu-list hidden" id="manageMenu">
+            <button type="button" id="manageCampaignsButton">Campagnes</button>
+            <button type="button" id="newParcelButton">Parcelles</button>
+            <button type="button" id="newTrapButton">Pièges</button>
+            <button type="button" id="speciesButton">Espèces</button>
+            <button type="button" id="archivesButton">Archives</button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -141,6 +147,15 @@ const TEMPLATE = `  <div class="tool-main">
       <div id="mapEmpty" class="empty-state hidden">Aucun piège positionné pour cette sélection.</div>
       <div id="trapMap" class="trap-map" role="application" aria-label="Carte satellite des pièges"></div>
     </section>
+
+  <!-- NOUVELLE CAMPAGNE (assistant) -->
+  <dialog id="wizardDialog" class="app-dialog wide-dialog" aria-labelledby="wizTitle">
+    <div class="dialog-header"><div><p class="panel-kicker">Nouvelle campagne</p><h2 id="wizTitle">La campagne</h2></div><button class="close-button" data-close="wizardDialog" type="button" aria-label="Fermer">×</button></div>
+    <ol class="wiz-steps" id="wizSteps"><li data-step="1">1. Campagne</li><li data-step="2">2. Parcelles</li><li data-step="3">3. Pièges</li></ol>
+    <div class="wiz-body" id="wizBody"></div>
+    <div id="wizMessage" class="form-message" role="status"></div>
+    <div class="wiz-footer"><button class="secondary-button" id="wizPrev" type="button">Précédent</button><button class="primary-button" id="wizNext" type="button">Suivant</button></div>
+  </dialog>
 
   <!-- CAMPAGNE -->
   <dialog id="campaignDialog" class="app-dialog wide-dialog">
@@ -1791,6 +1806,389 @@ async function saveCampaign(event){event.preventDefault();const existing=campaig
   try{await writeRecord(TABLES.campaigns,payload);if(payload.protocol_type==="aphid"){const selected=[...$("campaignSpeciesChoices").querySelectorAll('input:checked')].map(i=>i.value);for(const s of data.species){let link=data.campaignSpecies.find(l=>l.campaign_id===id&&l.species_id===s.id);if(link){await writeRecord(TABLES.campaignSpecies,{...link,active:selected.includes(s.id)});}else if(selected.includes(s.id)){await writeRecord(TABLES.campaignSpecies,{id:uuid(),campaign_id:id,species_id:s.id,active:true,created_at:new Date().toISOString()});}}}setMessage($("campaignMessage"),navigator.onLine?"Campagne enregistrée.":"Campagne enregistrée hors connexion.");renderAll();renderCampaignList();}catch(error){setMessage($("campaignMessage"),error.message||"Enregistrement impossible.",true);}}
 
 // -----------------------------------------------------------------------------
+// Menu « Gérer » : campagnes, parcelles, pièges, espèces, archives
+// -----------------------------------------------------------------------------
+function bindManageMenu() {
+  const toggle = $("manageButton");
+  const menu = $("manageMenu");
+  const close = () => { menu.classList.add("hidden"); toggle.setAttribute("aria-expanded", "false"); };
+  toggle.addEventListener("click", event => {
+    event.stopPropagation();
+    const open = menu.classList.contains("hidden");
+    menu.classList.toggle("hidden", !open);
+    toggle.setAttribute("aria-expanded", String(open));
+    if (open) menu.querySelector("button")?.focus();
+  });
+  menu.addEventListener("click", event => { if (event.target.closest("button")) close(); });
+  menu.addEventListener("keydown", event => {
+    const items = [...menu.querySelectorAll("button")];
+    const i = items.indexOf(document.activeElement);
+    if (event.key === "ArrowDown") { event.preventDefault(); items[(i + 1) % items.length].focus(); }
+    else if (event.key === "ArrowUp") { event.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+    else if (event.key === "Escape") { close(); toggle.focus(); }
+  });
+  ctx.scope.on(document, "click", event => { if (!event.target.closest("#manageMenuWrap")) close(); });
+}
+
+// -----------------------------------------------------------------------------
+// Assistant « Nouvelle campagne » : reconduire une campagne ou partir de zéro,
+// puis parcelles et pièges, enregistrés ensemble à la fin.
+// -----------------------------------------------------------------------------
+const wiz = { step: 1, mode: "copy", sourceId: "", campaign: {}, species: new Set(), parcels: new Set(), traps: new Map(), installed: "", search: "" };
+
+const shiftYear = (iso, years) => {
+  if (!iso || !years) return iso || "";
+  const [y, m, d] = iso.split("-").map(Number);
+  const out = new Date(Date.UTC(y + years, m - 1, Math.min(d, m === 2 ? 28 : d)));
+  return out.toISOString().slice(0, 10);
+};
+
+function trapPrefix(parcel) {
+  const base = String(parcel?.name || "P").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  return (base.slice(0, 3) || "P");
+}
+
+function nextTrapCode(parcelId) {
+  const used = new Set([...wiz.traps.values()].flat().map(t => t.code.trim().toUpperCase()));
+  const prefix = trapPrefix(parcelById(parcelId));
+  for (let n = 1; n < 1000; n += 1) {
+    const code = `${prefix}-${String(n).padStart(2, "0")}`;
+    if (!used.has(code)) return code;
+  }
+  return `${prefix}-${Date.now() % 1000}`;
+}
+
+function wizardFromSource() {
+  const source = campaignById(wiz.sourceId);
+  const year = new Date().getFullYear() > (source?.year || 0) ? new Date().getFullYear() : (source?.year || new Date().getFullYear()) + 1;
+  if (wiz.mode === "copy" && source) {
+    const delta = year - source.year;
+    wiz.campaign = {
+      name: String(source.name || "").includes(String(source.year)) ? source.name.replace(String(source.year), String(year)) : source.name,
+      year,
+      pest_label: source.pest_label || "",
+      protocol_type: source.protocol_type || "simple",
+      start_date: shiftYear(source.start_date, delta),
+      end_date: shiftYear(source.end_date, delta)
+    };
+    wiz.species = new Set(campaignSpecies(source.id).map(sp => sp.id));
+    const traps = trapsForCampaign(source.id).filter(t => !t.removed_on);
+    wiz.parcels = new Set(traps.map(t => t.parcel_id).filter(id => parcelById(id) && !parcelById(id).archived_at));
+    wiz.traps = new Map();
+    traps.forEach(t => {
+      if (!wiz.parcels.has(t.parcel_id)) return;
+      const list = wiz.traps.get(t.parcel_id) || [];
+      list.push({ key: uuid(), keep: true, code: t.code, trap_type: t.trap_type || "", attractant: t.attractant || "", row_ref: t.row_ref || null, position: t.position || null, latitude: t.latitude ?? null, longitude: t.longitude ?? null, from: t.id });
+      wiz.traps.set(t.parcel_id, list);
+    });
+  } else {
+    wiz.campaign = { name: "", year: new Date().getFullYear(), pest_label: "", protocol_type: "simple", start_date: "", end_date: "" };
+    wiz.species = new Set();
+    wiz.parcels = new Set();
+    wiz.traps = new Map();
+  }
+  wiz.installed = wiz.campaign.start_date || todayISO();
+}
+
+function openCampaignWizard() {
+  const campaigns = [...data.campaigns].sort((a, b) => b.year - a.year || a.name.localeCompare(b.name, "fr"));
+  wiz.step = 1;
+  wiz.mode = campaigns.length ? "copy" : "new";
+  wiz.sourceId = campaigns[0]?.id || "";
+  wiz.search = "";
+  wizardFromSource();
+  renderWizard();
+  setMessage($("wizMessage"));
+  $("wizardDialog").showModal();
+}
+
+function wizardSpeciesHtml() {
+  const list = data.species.filter(sp => sp.active !== false && !sp.archived_at).sort((a, b) => a.scientific_name.localeCompare(b.scientific_name, "fr"));
+  return `<div class="full-span species-choice-section">
+    <span class="field-label">Espèces suivies</span>
+    <div class="checkbox-grid">${list.map(sp => `<label class="checkbox-card"><input type="checkbox" data-wiz-species value="${sp.id}" ${wiz.species.has(sp.id) ? "checked" : ""}> <span><b>${escapeHtml(sp.scientific_name)}</b>${sp.common_name ? `<br><small>${escapeHtml(sp.common_name)}</small>` : ""}</span></label>`).join("") || '<p class="map-hint">Aucune espèce enregistrée.</p>'}</div>
+    <div class="wiz-inline"><input id="wizSpeciesSci" type="text" placeholder="Nom scientifique (ex. Dysaphis plantaginea)"><input id="wizSpeciesCom" type="text" placeholder="Nom commun (facultatif)"><button type="button" class="secondary-button" data-wiz="add-species">+ Ajouter l’espèce</button></div>
+  </div>`;
+}
+
+function renderWizardStep1() {
+  const campaigns = [...data.campaigns].sort((a, b) => b.year - a.year || a.name.localeCompare(b.name, "fr"));
+  const c = wiz.campaign;
+  return `<div class="dialog-form two-cols">
+    <div class="full-span wiz-mode">
+      <label class="checkbox-card"><input type="radio" name="wizMode" value="copy" ${wiz.mode === "copy" ? "checked" : ""} ${campaigns.length ? "" : "disabled"}> <span><b>Reconduire une campagne</b><br><small>Reprend le ravageur, le protocole, les espèces, les parcelles et les pièges (codes, types, attractifs, positions sur la carte).</small></span></label>
+      <label class="checkbox-card"><input type="radio" name="wizMode" value="new" ${wiz.mode === "new" ? "checked" : ""}> <span><b>Partir de zéro</b><br><small>Nouvelle campagne vide.</small></span></label>
+    </div>
+    ${wiz.mode === "copy" ? `<label class="full-span">Campagne à reconduire<select id="wizSource">${campaigns.map(cp => `<option value="${cp.id}" ${cp.id === wiz.sourceId ? "selected" : ""}>${cp.year} — ${escapeHtml(cp.name)} (${trapsForCampaign(cp.id).length} pièges)${cp.archived_at ? " — archivée" : ""}</option>`).join("")}</select></label>` : ""}
+    <label>Nom de la campagne<input id="wizName" type="text" value="${escapeHtml(c.name)}" placeholder="Ex. Pucerons Marsillargues 2027" required></label>
+    <label>Année<input id="wizYear" type="number" min="2000" max="2100" value="${escapeHtml(String(c.year))}" required></label>
+    <label>Ravageur / groupe suivi<input id="wizPest" type="text" value="${escapeHtml(c.pest_label)}" placeholder="Ex. Pucerons" required></label>
+    <label>Protocole<select id="wizProtocol"><option value="simple" ${c.protocol_type !== "aphid" ? "selected" : ""}>Simple — nombre de captures</option><option value="aphid" ${c.protocol_type === "aphid" ? "selected" : ""}>Avancé — espèces + M/F/indéterminés</option></select></label>
+    <label>Date de début<input id="wizStart" type="date" value="${escapeHtml(c.start_date || "")}"></label>
+    <label>Date de fin<input id="wizEnd" type="date" value="${escapeHtml(c.end_date || "")}"></label>
+    ${c.protocol_type === "aphid" ? wizardSpeciesHtml() : ""}
+  </div>`;
+}
+
+function renderWizardStep2() {
+  const q = wiz.search.trim().toLocaleLowerCase("fr-FR");
+  const parcels = activeRows(data.parcels)
+    .filter(p => !q || parcelLabel(p).toLocaleLowerCase("fr-FR").includes(q) || wiz.parcels.has(p.id))
+    .sort((a, b) => Number(wiz.parcels.has(b.id)) - Number(wiz.parcels.has(a.id)) || String(a.exploitation || "").localeCompare(String(b.exploitation || ""), "fr") || a.name.localeCompare(b.name, "fr"));
+  return `<div class="dialog-form">
+    <p class="map-hint">Cochez les parcelles suivies cette campagne (${wiz.parcels.size} cochée${wiz.parcels.size > 1 ? "s" : ""}).${wiz.mode === "copy" ? " Celles de la campagne reconduite sont déjà cochées." : ""}</p>
+    <input id="wizSearch" type="search" placeholder="Rechercher une parcelle, une exploitation…" value="${escapeHtml(wiz.search)}">
+    <div class="checkbox-grid wiz-parcels">${parcels.map(p => `<label class="checkbox-card"><input type="checkbox" data-wiz-parcel value="${p.id}" ${wiz.parcels.has(p.id) ? "checked" : ""}> <span><b>${escapeHtml(p.name)}</b><br><small>${escapeHtml([p.exploitation, p.variety, Number.isFinite(Number(p.area_ha)) ? `${fmtNumber(p.area_ha, 2)} ha` : ""].filter(Boolean).join(" — "))}</small></span></label>`).join("") || '<p class="map-hint">Aucune parcelle trouvée.</p>'}</div>
+    <details class="wiz-new" ${activeRows(data.parcels).length ? "" : "open"}>
+      <summary>+ Nouvelle parcelle</summary>
+      <div class="dialog-form two-cols wiz-new-form">
+        <label>Exploitation<input id="wizParcelFarm" type="text"></label>
+        <label>Parcelle<input id="wizParcelName" type="text"></label>
+        <label>Variété<input id="wizParcelVariety" type="text"></label>
+        <label>Surface (ha)<input id="wizParcelArea" type="number" min="0" step="0.01"></label>
+        <button type="button" class="secondary-button full-span" data-wiz="add-parcel">Ajouter la parcelle</button>
+      </div>
+    </details>
+  </div>`;
+}
+
+function renderWizardStep3() {
+  const parcels = [...wiz.parcels].map(parcelById).filter(Boolean);
+  parcels.forEach(p => { if (!(wiz.traps.get(p.id) || []).length) wiz.traps.set(p.id, [{ key: uuid(), keep: true, code: nextTrapCode(p.id), trap_type: "", attractant: "" }]); });
+  const total = [...wiz.traps.entries()].filter(([id]) => wiz.parcels.has(id)).flatMap(([, l]) => l).filter(t => t.keep).length;
+  return `<div class="dialog-form">
+    <div class="wiz-common">
+      <label>Date d’installation<input id="wizInstalled" type="date" value="${escapeHtml(wiz.installed)}"></label>
+      <label>Type pour tous<span class="wiz-apply"><input id="wizAllType" type="text" placeholder="Ex. bac jaune"><button type="button" class="secondary-button" data-wiz="apply-type">Appliquer</button></span></label>
+      <label>Attractif pour tous<span class="wiz-apply"><input id="wizAllAttr" type="text"><button type="button" class="secondary-button" data-wiz="apply-attr">Appliquer</button></span></label>
+    </div>
+    <p class="map-hint">${total} piège${total > 1 ? "s" : ""} à créer. Décochez ceux qui ne sont pas remis cette année.</p>
+    ${parcels.map(p => `<section class="wiz-parcel" data-parcel="${p.id}">
+      <h4>${escapeHtml(parcelLabel(p, { compact: true }))}</h4>
+      <div class="wiz-trap-head" aria-hidden="true"><span></span><span>Code</span><span>Type</span><span>Attractif</span></div>
+      ${(wiz.traps.get(p.id) || []).map(t => `<div class="wiz-trap${t.keep ? "" : " is-off"}" data-key="${t.key}">
+        <input type="checkbox" data-wiz-keep ${t.keep ? "checked" : ""} aria-label="Créer le piège ${escapeHtml(t.code)}">
+        <input type="text" data-wiz-field="code" value="${escapeHtml(t.code)}" aria-label="Code du piège">
+        <input type="text" data-wiz-field="trap_type" value="${escapeHtml(t.trap_type)}" placeholder="Type" aria-label="Type de piège">
+        <input type="text" data-wiz-field="attractant" value="${escapeHtml(t.attractant)}" placeholder="Attractif" aria-label="Attractif">
+      </div>`).join("")}
+      <button type="button" class="secondary-button wiz-add-trap" data-wiz="add-trap">+ Ajouter un piège</button>
+    </section>`).join("")}
+  </div>`;
+}
+
+function renderWizard() {
+  const titles = { 1: "La campagne", 2: "Les parcelles", 3: "Les pièges" };
+  $("wizTitle").textContent = titles[wiz.step];
+  $("wizSteps").querySelectorAll("li").forEach(li => {
+    const n = Number(li.dataset.step);
+    li.classList.toggle("is-current", n === wiz.step);
+    li.classList.toggle("is-done", n < wiz.step);
+    if (n === wiz.step) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
+  });
+  $("wizBody").innerHTML = wiz.step === 1 ? renderWizardStep1() : wiz.step === 2 ? renderWizardStep2() : renderWizardStep3();
+  $("wizPrev").classList.toggle("hidden", wiz.step === 1);
+  $("wizNext").textContent = wiz.step === 3 ? "Créer la campagne" : "Suivant";
+}
+
+function readWizardStep1() {
+  if (wiz.step !== 1) return;
+  wiz.campaign = {
+    name: $("wizName").value.trim(),
+    year: Number($("wizYear").value),
+    pest_label: $("wizPest").value.trim(),
+    protocol_type: $("wizProtocol").value,
+    start_date: $("wizStart").value || "",
+    end_date: $("wizEnd").value || ""
+  };
+}
+
+function wizardChange(event) {
+  const t = event.target;
+  if (t.name === "wizMode") { readWizardStep1(); wiz.mode = t.value; wizardFromSource(); renderWizard(); return; }
+  if (t.id === "wizSource") { wiz.sourceId = t.value; wizardFromSource(); renderWizard(); return; }
+  if (t.id === "wizProtocol") { readWizardStep1(); renderWizard(); return; }
+  if (t.id === "wizYear" && wiz.mode === "copy") {
+    const source = campaignById(wiz.sourceId);
+    const year = Number(t.value);
+    if (source && Number.isInteger(year)) {
+      readWizardStep1();
+      const delta = year - source.year;
+      if (String(source.name).includes(String(source.year))) wiz.campaign.name = source.name.replace(String(source.year), String(year));
+      wiz.campaign.start_date = shiftYear(source.start_date, delta);
+      wiz.campaign.end_date = shiftYear(source.end_date, delta);
+      renderWizard();
+    }
+    return;
+  }
+  if (t.matches("[data-wiz-species]")) { if (t.checked) wiz.species.add(t.value); else wiz.species.delete(t.value); return; }
+  if (t.matches("[data-wiz-parcel]")) { if (t.checked) wiz.parcels.add(t.value); else wiz.parcels.delete(t.value); renderWizard(); return; }
+  if (t.id === "wizInstalled") { wiz.installed = t.value; return; }
+  if (t.matches("[data-wiz-keep]")) {
+    const row = trapRow(t);
+    if (row) { row.keep = t.checked; t.closest(".wiz-trap").classList.toggle("is-off", !t.checked); }
+  }
+}
+
+function trapRow(el) {
+  const parcelId = el.closest("[data-parcel]")?.dataset.parcel;
+  const key = el.closest("[data-key]")?.dataset.key;
+  return (wiz.traps.get(parcelId) || []).find(t => t.key === key);
+}
+
+function wizardInput(event) {
+  const t = event.target;
+  if (t.id === "wizSearch") {
+    wiz.search = t.value;
+    const pos = t.selectionStart;
+    renderWizard();
+    const input = $("wizSearch");
+    input.focus();
+    input.setSelectionRange(pos, pos);
+    return;
+  }
+  if (t.matches("[data-wiz-field]")) { const row = trapRow(t); if (row) row[t.dataset.wizField] = t.value; }
+}
+
+async function wizardClick(event) {
+  const button = event.target.closest("[data-wiz]");
+  if (!button) return;
+  const action = button.dataset.wiz;
+  if (action === "add-trap") {
+    const parcelId = button.closest("[data-parcel]").dataset.parcel;
+    const list = wiz.traps.get(parcelId) || [];
+    const last = list[list.length - 1];
+    list.push({ key: uuid(), keep: true, code: nextTrapCode(parcelId), trap_type: last?.trap_type || "", attractant: last?.attractant || "" });
+    wiz.traps.set(parcelId, list);
+    renderWizard();
+    return;
+  }
+  if (action === "apply-type" || action === "apply-attr") {
+    const value = $(action === "apply-type" ? "wizAllType" : "wizAllAttr").value.trim();
+    const field = action === "apply-type" ? "trap_type" : "attractant";
+    wiz.traps.forEach(list => list.forEach(t => { t[field] = value; }));
+    renderWizard();
+    return;
+  }
+  if (action === "add-species") {
+    readWizardStep1();
+    const scientific = $("wizSpeciesSci").value.trim();
+    const common = $("wizSpeciesCom").value.trim();
+    if (!scientific) return setMessage($("wizMessage"), "Indique le nom scientifique de l’espèce.", true);
+    const code = slugify(scientific);
+    const existing = data.species.find(sp => sp.code === code);
+    if (existing) { wiz.species.add(existing.id); renderWizard(); return setMessage($("wizMessage"), "Cette espèce existe déjà : elle est cochée."); }
+    button.disabled = true;
+    try {
+      const id = uuid();
+      await writeRecord(TABLES.species, { id, code, scientific_name: scientific, common_name: common || null, active: true, archived_at: null, created_by: currentUser.id, created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+      wiz.species.add(id);
+      renderWizard();
+      setMessage($("wizMessage"), "Espèce ajoutée et cochée.");
+    } catch (error) {
+      button.disabled = false;
+      setMessage($("wizMessage"), error.message || "Ajout impossible.", true);
+    }
+    return;
+  }
+  if (action === "add-parcel") {
+    const payload = {
+      id: uuid(),
+      exploitation: $("wizParcelFarm").value.trim(),
+      name: $("wizParcelName").value.trim(),
+      variety: $("wizParcelVariety").value.trim(),
+      area_ha: Number($("wizParcelArea").value),
+      created_by: currentUser.id,
+      created_at: new Date().toISOString(),
+      archived_at: null,
+      updated_at: new Date().toISOString()
+    };
+    if (!payload.exploitation || !payload.name || !payload.variety || !$("wizParcelArea").value) return setMessage($("wizMessage"), "Renseigne l’exploitation, la parcelle, la variété et la surface.", true);
+    const twin = activeRows(data.parcels).find(p => sameParcelIdentity(p, payload));
+    if (twin) { wiz.parcels.add(twin.id); renderWizard(); return setMessage($("wizMessage"), "Cette parcelle existe déjà : elle est cochée."); }
+    button.disabled = true;
+    try {
+      await writeRecord(TABLES.parcels, payload);
+      wiz.parcels.add(payload.id);
+      renderWizard();
+      setMessage($("wizMessage"), "Parcelle ajoutée et cochée.");
+    } catch (error) {
+      button.disabled = false;
+      setMessage($("wizMessage"), error.message || "Ajout impossible.", true);
+    }
+  }
+}
+
+function wizardCheck() {
+  if (wiz.step === 1) {
+    readWizardStep1();
+    const c = wiz.campaign;
+    if (!c.name || !c.pest_label || !Number.isInteger(c.year)) return "Renseigne le nom, l’année et le ravageur suivi.";
+    if (c.start_date && c.end_date && c.end_date < c.start_date) return "La date de fin est avant la date de début.";
+    const twin = activeRows(data.campaigns).find(cp => cp.year === c.year && cp.name.trim().toLocaleLowerCase("fr-FR") === c.name.toLocaleLowerCase("fr-FR"));
+    if (twin) return `Une campagne « ${c.year} — ${c.name} » existe déjà : change le nom ou l’année.`;
+    if (c.protocol_type === "aphid" && !wiz.species.size) return "Protocole avancé : coche au moins une espèce suivie.";
+  }
+  if (wiz.step === 2 && !wiz.parcels.size) return "Coche au moins une parcelle.";
+  if (wiz.step === 3) {
+    const kept = [...wiz.parcels].flatMap(id => (wiz.traps.get(id) || []).filter(t => t.keep));
+    if (!kept.length) return "Garde au moins un piège.";
+    if (kept.some(t => !t.code.trim())) return "Chaque piège doit avoir un code.";
+    const codes = kept.map(t => t.code.trim().toUpperCase());
+    const dup = codes.find((code, i) => codes.indexOf(code) !== i);
+    if (dup) return `Le code « ${dup} » est utilisé deux fois.`;
+  }
+  return "";
+}
+
+async function wizardGo(delta) {
+  setMessage($("wizMessage"));
+  if (delta < 0) { readWizardStep1(); wiz.step = Math.max(1, wiz.step - 1); renderWizard(); return; }
+  const problem = wizardCheck();
+  if (problem) return setMessage($("wizMessage"), problem, true);
+  if (wiz.step < 3) { wiz.step += 1; renderWizard(); $("wizBody").scrollTop = 0; return; }
+  await wizardCreate();
+}
+
+async function wizardCreate() {
+  const button = $("wizNext");
+  button.disabled = true;
+  const now = () => new Date().toISOString();
+  const c = wiz.campaign;
+  const campaignId = uuid();
+  try {
+    await writeRecord(TABLES.campaigns, { id: campaignId, name: c.name, year: c.year, pest_label: c.pest_label, protocol_type: c.protocol_type, start_date: c.start_date || null, end_date: c.end_date || null, legacy_key: null, archived_at: null, created_by: currentUser.id, created_at: now(), updated_at: now() });
+    if (c.protocol_type === "aphid") {
+      for (const speciesId of wiz.species) await writeRecord(TABLES.campaignSpecies, { id: uuid(), campaign_id: campaignId, species_id: speciesId, active: true, created_at: now() });
+    }
+    let count = 0;
+    for (const parcelId of wiz.parcels) {
+      const kept = (wiz.traps.get(parcelId) || []).filter(t => t.keep);
+      if (!kept.length) continue;
+      await writeRecord(TABLES.campaignParcels, { id: uuid(), campaign_id: campaignId, parcel_id: parcelId, modality: null, created_at: now() });
+      for (const t of kept) {
+        const trapId = uuid();
+        const payload = { id: trapId, campaign_id: campaignId, parcel_id: parcelId, code: t.code.trim(), trap_type: t.trap_type.trim() || null, row_ref: t.row_ref || null, position: t.position || null, installed_on: wiz.installed || null, removed_on: null, attractant: t.attractant.trim() || null, comment: null, archived_at: null, created_by: currentUser.id, created_at: now(), updated_at: now() };
+        if (t.latitude != null && t.longitude != null) { payload.latitude = t.latitude; payload.longitude = t.longitude; }
+        await writeRecord(TABLES.traps, payload);
+        if (payload.installed_on) await writeRecord(TABLES.trapEvents, { id: uuid(), trap_id: trapId, event_date: payload.installed_on, event_type: "installation", label: "Installation du piège", comment: null, archived_at: null, created_by: currentUser.id, created_at: now(), updated_at: now() });
+        count += 1;
+      }
+    }
+    $("wizardDialog").close();
+    renderAll();
+    $("campaignFilter").value = campaignId;
+    populateParcelFilter();
+    renderAll();
+    setMessage($("globalMessage"), `Campagne « ${c.year} — ${c.name} » créée avec ${count} piège${count > 1 ? "s" : ""}${navigator.onLine ? "" : " (hors connexion : synchronisation au retour du réseau)"}.`);
+  } catch (error) {
+    setMessage($("wizMessage"), `${error.message || "Création impossible."} Les éléments déjà créés sont visibles dans Gérer > Campagnes.`, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+// -----------------------------------------------------------------------------
 // Parcelles
 // -----------------------------------------------------------------------------
 function openParcelDialog(parcel=null){$("parcelForm").reset();$("parcelId").value=parcel?.id||"";$("parcelFarm").value=parcel?.exploitation||"";$("parcelName").value=parcel?.name||"";$("parcelVariety").value=parcel?.variety||"";$("parcelArea").value=parcel?.area_ha??"";setMessage($("parcelMessage"));renderParcelList();$("parcelDialog").showModal();}
@@ -2737,7 +3135,7 @@ function bind() {
   ctx.scope.on(document,"click",closeAllFilterPanels);
   ctx.scope.on(document,"keydown",event=>{if(event.key==="Escape")closeAllFilterPanels();});
   $("speciesCancelEditButton").addEventListener("click",resetSpeciesForm);
-  $("newCampaignButton").addEventListener("click",()=>openCampaignDialog());$("newParcelButton").addEventListener("click",()=>openParcelDialog());$("newTrapButton").addEventListener("click",()=>openTrapDialog());$("newObservationButton").addEventListener("click",()=>openObservationDialog());$("newInterventionButton").addEventListener("click",openInterventionDialog);$("speciesButton").addEventListener("click",openSpeciesDialog);$("archivesButton").addEventListener("click",openArchivesDialog);
+  $("newCampaignButton").addEventListener("click",()=>openCampaignWizard());$("manageCampaignsButton").addEventListener("click",()=>openCampaignDialog());bindManageMenu();$("wizPrev").addEventListener("click",()=>wizardGo(-1));$("wizNext").addEventListener("click",()=>wizardGo(1));$("wizBody").addEventListener("click",wizardClick);$("wizBody").addEventListener("change",wizardChange);$("wizBody").addEventListener("input",wizardInput);$("newParcelButton").addEventListener("click",()=>openParcelDialog());$("newTrapButton").addEventListener("click",()=>openTrapDialog());$("newObservationButton").addEventListener("click",()=>openObservationDialog());$("newInterventionButton").addEventListener("click",openInterventionDialog);$("speciesButton").addEventListener("click",openSpeciesDialog);$("archivesButton").addEventListener("click",openArchivesDialog);
   $("campaignForm").addEventListener("submit",saveCampaign);$("parcelForm").addEventListener("submit",saveParcel);$("trapForm").addEventListener("submit",saveTrap);$("trapEventForm").addEventListener("submit",saveTrapEvent);$("observationForm").addEventListener("submit",saveObservation);$("interventionForm").addEventListener("submit",saveIntervention);$("speciesForm").addEventListener("submit",saveSpecies);
   $("campaignProtocol").addEventListener("change",toggleCampaignSpeciesSection);$("trapCampaign").addEventListener("change",populateTrapParcelSelect);$("observationCampaign").addEventListener("change",()=>{populateObservationParcelSelect();resetExcelImport();});$("observationParcel").addEventListener("change",()=>{populateObservationTrapSelect();resetExcelImport();});$("observationTrap").addEventListener("change",resetExcelImport);$("observationTotal").addEventListener("input",updateIdentificationSummary);$("aphidSpeciesRows").addEventListener("input",updateIdentificationSummary);$("interventionCampaign").addEventListener("change",()=>renderInterventionParcelChoices($("interventionCampaign").value,[]));
   root.querySelectorAll("[data-close]").forEach(btn=>btn.addEventListener("click",()=>$(btn.dataset.close).close()));root.querySelectorAll("dialog").forEach(dialog=>dialog.addEventListener("click",event=>{if(event.target===dialog)dialog.close();}));

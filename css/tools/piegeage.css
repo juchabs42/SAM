@@ -398,3 +398,47 @@
 @media (max-width: 720px) {
   .tool-piegeage .filter-grid > .export-actions { display: flex; justify-content: flex-start; }
 }
+
+/* Menu « Gérer » */
+.tool-piegeage .pg-menu { position: relative; }
+.tool-piegeage .pg-menu-toggle { width: 100%; }
+.tool-piegeage .pg-menu-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; display: grid; min-width: 200px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: 0 14px 34px rgba(31, 41, 51, .18); }
+.tool-piegeage .pg-menu-list button { min-height: 40px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--ink); font-weight: 650; text-align: left; }
+.tool-piegeage .pg-menu-list button:hover, .tool-piegeage .pg-menu-list button:focus-visible { background: #f3f5f7; color: var(--brand); outline: none; }
+
+/* Assistant « Nouvelle campagne » */
+.tool-piegeage .wiz-steps { display: flex; gap: 6px; margin: 0; padding: 12px 20px 0; list-style: none; }
+.tool-piegeage .wiz-steps li { flex: 1; padding: 7px 10px; border-radius: 9px; background: #f1f3f5; color: var(--muted); font-size: .84rem; font-weight: 700; text-align: center; }
+.tool-piegeage .wiz-steps li.is-current { background: var(--brand); color: #fff; }
+.tool-piegeage .wiz-steps li.is-done { background: #fde8ec; color: var(--brand); }
+.tool-piegeage .wiz-footer { position: sticky; bottom: 0; display: flex; justify-content: space-between; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--line); background: #fff; }
+.tool-piegeage .wiz-footer .primary-button { margin-left: auto; }
+.tool-piegeage .wiz-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tool-piegeage .wiz-mode .checkbox-card { align-items: flex-start; }
+.tool-piegeage .wiz-mode small, .tool-piegeage .wiz-parcels small { color: var(--muted); font-weight: 500; }
+.tool-piegeage .wiz-inline { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-top: 10px; }
+.tool-piegeage .wiz-parcels { max-height: 340px; overflow: auto; padding: 2px; }
+.tool-piegeage .wiz-new { border: 1px dashed #ccd5db; border-radius: 11px; padding: 8px 12px; }
+.tool-piegeage .wiz-new summary { cursor: pointer; font-weight: 750; color: var(--brand); }
+.tool-piegeage .wiz-new-form { padding: 10px 0 4px; }
+.tool-piegeage .wiz-common { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 11px; background: #fafbfc; }
+.tool-piegeage .wiz-apply { display: flex; gap: 6px; }
+.tool-piegeage .wiz-apply input { flex: 1; min-width: 0; }
+.tool-piegeage .wiz-apply .secondary-button { min-height: 38px; padding: 0 10px; }
+.tool-piegeage .wiz-parcel { padding: 12px; border: 1px solid var(--line); border-radius: 11px; }
+.tool-piegeage .wiz-parcel h4 { margin: 0 0 8px; font-size: .98rem; }
+.tool-piegeage .wiz-trap-head, .tool-piegeage .wiz-trap { display: grid; grid-template-columns: 28px minmax(90px, 1fr) minmax(110px, 1.4fr) minmax(110px, 1.4fr); gap: 8px; align-items: center; }
+.tool-piegeage .wiz-trap-head { color: var(--muted); font-size: .76rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.tool-piegeage .wiz-trap { margin-top: 6px; }
+.tool-piegeage .wiz-trap input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; }
+.tool-piegeage .wiz-trap.is-off input[type="text"] { opacity: .45; text-decoration: line-through; }
+.tool-piegeage .wiz-add-trap { margin-top: 8px; min-height: 36px; }
+@media (max-width: 720px) {
+  .tool-piegeage .wiz-mode, .tool-piegeage .wiz-inline, .tool-piegeage .wiz-common { grid-template-columns: 1fr; }
+  .tool-piegeage .wiz-steps { padding: 10px 14px 0; }
+  .tool-piegeage .wiz-footer { padding: 10px 14px; }
+  .tool-piegeage .wiz-trap-head { display: none; }
+  .tool-piegeage .wiz-trap { grid-template-columns: 28px 1fr; }
+  .tool-piegeage .wiz-trap input[data-wiz-field="trap_type"], .tool-piegeage .wiz-trap input[data-wiz-field="attractant"] { grid-column: 2; }
+  .tool-piegeage .pg-menu-list { left: 0; right: auto; }
+}
