@@ -2116,8 +2116,7 @@ function toast(message, duration = 2600) {
 
   function applyFilters() {
     ctx.filters({
-      location: isAdmin,
-      locationLabel: 'Lieu par défaut des nouvelles parcelles',
+      location: false,
       period: true
     });
   }

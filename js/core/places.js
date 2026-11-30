@@ -31,7 +31,8 @@ export function normalizePlace(raw) {
     elevation: Number.isFinite(Number(raw.elevation)) ? Number(raw.elevation) : null,
     timezone: raw.timezone || 'Europe/Paris'
   };
-  place.id = raw.id && raw.id !== 'gps' ? raw.id : placeId(place);
+  // Identifiant toujours en texte : la recherche Open-Meteo renvoie des nombres, les boutons du texte
+  place.id = raw.id && raw.id !== 'gps' ? String(raw.id) : placeId(place);
   return place;
 }
 
@@ -54,7 +55,7 @@ function loadSaved() {
 
 const state = {
   saved: loadSaved(),
-  favoriteId: storage.get('favoritePlace', null),
+  favoriteId: (id => (id == null ? null : String(id)))(storage.get('favoritePlace', null)),
   current: null
 };
 
@@ -91,6 +92,7 @@ export const places = {
   },
 
   setFavorite(id) {
+    id = String(id);
     if (!state.saved.some(p => p.id === id)) return;
     state.favoriteId = id;
     persist();
@@ -98,6 +100,7 @@ export const places = {
   },
 
   remove(id) {
+    id = String(id);
     if (state.saved.length <= 1) return;
     state.saved = state.saved.filter(p => p.id !== id);
     if (state.favoriteId === id) state.favoriteId = state.saved[0]?.id || null;
