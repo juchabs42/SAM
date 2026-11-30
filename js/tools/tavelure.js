@@ -19,23 +19,6 @@ const TEMPLATE = `
 
   <section class="panel">
     <div class="panel-header">
-      <div><p class="panel-kicker">Périthèces</p><h3>Stades de maturation observés</h3></div>
-      <div id="stageAdminActions" class="admin-only hidden">
-        <button id="saveStagesButton" class="primary-button" type="button">Enregistrer les dates</button>
-      </div>
-    </div>
-    <div class="notice"><strong>Repère :</strong> le stade 7 correspond au moment où les spores sont prêtes à être projetées. Le J0 est la première date d’observation du stade 7.</div>
-    <div class="table-wrap">
-      <table class="stage-table mobile-card-table">
-        <thead><tr><th>Stade</th><th>Lecture simplifiée</th><th>Formulation technique</th><th>Date observée</th></tr></thead>
-        <tbody id="stageTableBody"></tbody>
-      </table>
-    </div>
-    <div id="stageMessage" class="form-message admin-only hidden" role="status"></div>
-  </section>
-
-  <section class="panel">
-    <div class="panel-header">
       <div><p class="panel-kicker">Spores + pluie</p><h3>Projections observées jour par jour</h3></div>
       <div class="tav-head-actions">
         <span id="monitoringStatusBadge" class="status-pill">Suivi en cours</span>
@@ -51,6 +34,23 @@ const TEMPLATE = `
     <div id="emptyGraphMessage" class="empty-state hidden">Aucun épisode enregistré sur la période sélectionnée.</div>
     <p class="tav-axes-note" id="tavAxesNote">Pluie en mm à gauche · spores par jour à droite.<span id="tavSwipeHint" class="hidden"> Glissez le graphique pour parcourir la période.</span></p>
     <div class="chart-wrap tav-chart"><canvas id="sporeChart" aria-label="Pluie et spores projetées par jour, avec le cumul des spores"></canvas></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <div><p class="panel-kicker">Périthèces</p><h3>Stades de maturation observés</h3></div>
+      <div id="stageAdminActions" class="admin-only hidden">
+        <button id="saveStagesButton" class="primary-button" type="button">Enregistrer les dates</button>
+      </div>
+    </div>
+    <div class="notice"><strong>Repère :</strong> le stade 7 correspond au moment où les spores sont prêtes à être projetées. Le J0 est la première date d’observation du stade 7.</div>
+    <div class="table-wrap">
+      <table class="stage-table mobile-card-table">
+        <thead><tr><th>Stade</th><th>Lecture simplifiée</th><th>Formulation technique</th><th>Date observée</th></tr></thead>
+        <tbody id="stageTableBody"></tbody>
+      </table>
+    </div>
+    <div id="stageMessage" class="form-message admin-only hidden" role="status"></div>
   </section>
 
   <section id="episodeEntryPanel" class="panel admin-only hidden">
