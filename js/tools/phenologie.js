@@ -149,6 +149,7 @@ const TEMPLATE = `<div class="tool-main">
           <div><span>Prochain stade</span><strong id="nextStage">—</strong></div>
           <div><span>Date prévue</span><strong id="nextDate">—</strong></div>
         </div>
+        <p id="stageCompare" class="stage-compare hidden"></p>
         <p id="calibrationNotice" class="notice hidden"></p>
       </section>
 
@@ -893,6 +894,43 @@ function renderObservations() {
   }
 }
 
+// Avance / retard sur l'année précédente : le stade le plus avancé observé cette saison
+// (même stade, même pourcentage) comparé à sa date l'an dernier sur la même parcelle.
+function stageCompareN1(parcel) {
+  const year = seasonYear();
+  const all = parcel?.observations || [];
+  const key = o => `${o.stage}|${Number(o.percentage || 50)}`;
+  const firstByKey = y => {
+    const map = new Map();
+    all.filter(o => String(o.date || '').startsWith(String(y)) && !o.pending)
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .forEach(o => { if (!map.has(key(o))) map.set(key(o), o); });
+    return map;
+  };
+  const now = firstByKey(year);
+  const before = firstByKey(year - 1);
+  const rank = o => STAGE_META.findIndex(s => s.id === o.stage) * 100 + Number(o.percentage || 50);
+  const common = [...now.values()].filter(o => before.has(key(o))).sort((a, b) => rank(b) - rank(a))[0];
+  if (!common) return null;
+  const prev = before.get(key(common));
+  const dayOfYear = iso => { const d = new Date(`${iso}T12:00:00Z`); return Math.round((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86400000); };
+  return { stage: common.stage, percentage: Number(common.percentage || 50), date: common.date, prevDate: prev.date, prevYear: year - 1, days: dayOfYear(prev.date) - dayOfYear(common.date) };
+}
+
+function renderStageCompare(parcel) {
+  const el = root.querySelector('#stageCompare');
+  if (!el) return;
+  const c = stageCompareN1(parcel);
+  el.classList.toggle('hidden', !c);
+  if (!c) { el.textContent = ''; return; }
+  const label = STAGE_META.find(s => s.id === c.stage)?.label || c.stage;
+  const pct = c.percentage === 50 ? '' : ` (${c.percentage} %)`;
+  const n = Math.abs(c.days);
+  const verdict = c.days === 0 ? 'même date que' : `${n} jour${n > 1 ? 's' : ''} ${c.days > 0 ? 'd’avance sur' : 'de retard sur'}`;
+  el.dataset.trend = c.days > 0 ? 'avance' : c.days < 0 ? 'retard' : 'egal';
+  el.innerHTML = `<strong>${verdict} ${c.prevYear}</strong><span>${escapeHtml(label)}${pct} observé le ${formatDate(c.date)}, contre le ${formatDate(c.prevDate)} en ${c.prevYear}.</span>`;
+}
+
 function getReachedStageCDate(parcel) {
   const observation = [...(parcel?.observations || [])]
     .filter(o => o.stage === 'C' && Number(o.percentage || 50) === 50)
@@ -1085,6 +1123,7 @@ function renderPhenology() {
   els.calibrationNotice.classList.toggle('hidden', !analysis.notice);
   els.calibrationNotice.textContent = analysis.notice || '';
 
+  renderStageCompare(p);
   renderAlerts(analysis);
   renderForecast(analysis);
   renderStageHistory(analysis);
@@ -1098,6 +1137,7 @@ function resetDashboard(bbchText) {
   els.nextStage.textContent = '—';
   els.nextDate.textContent = '—';
   els.calibrationNotice.classList.add('hidden');
+  renderStageCompare(activeParcel());
   els.alertsSection.classList.add('hidden');
   els.forecastTableWrap.classList.add('hidden');
   els.forecastBody.innerHTML = '';

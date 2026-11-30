@@ -873,3 +873,8 @@
   .tool-phenologie .quick-obs-grid { grid-template-columns: 1fr; }
   .tool-phenologie .quick-obs-actions button { flex: 1 1 100%; }
 }
+
+/* Comparaison avec l'année précédente (encart Stade estimé) */
+.tool-phenologie .stage-compare { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.14); font-size: .9rem; }
+.tool-phenologie .stage-compare strong { font-size: 1rem; }
+.tool-phenologie .stage-compare span { opacity: .9; }
