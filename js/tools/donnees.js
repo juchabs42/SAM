@@ -554,7 +554,7 @@ export async function mount(root, ctx) {
         const mid = Math.floor(values.length / 2);
         return round(values.length % 2 ? values[mid] : (values[mid - 1] + values[mid]) / 2);
       });
-      spec.datasets.push({ label: 'Médiane', data: median, color: '#111827', width: 3, dash: [7, 4] });
+      spec.datasets.push({ label: 'Médiane', data: median, color: '#111827', width: 3, dash: [7, 4], computed: true });
       spec.hint = `${FAMILIES.tensio.hint} Trait noir pointillé : médiane des ${codes.length} tensiomètres.`;
     }
     return spec;
@@ -591,7 +591,12 @@ export async function mount(root, ctx) {
   // -------------------------------------------------------------------------
   const narrow = () => window.innerWidth < 600;
 
+  // Courbes de mesures : points visibles et trous reliés. Exclus : pluviométrie, médiane, cumuls.
+  const dotted = ds => !ds.computed && !currentRainSpec;
+  let currentRainSpec = false;
+
   function chartConfig(spec, base) {
+    currentRainSpec = spec.kind === 'rain' || /^g-rain/.test(spec.id || '');
     const labels = base.labels;
     const time = { items: base.items, mode: base.mode };
     const datasets = spec.datasets.map(ds => {
@@ -600,7 +605,12 @@ export async function mount(root, ctx) {
       }
       return {
         type: 'line', label: ds.label, data: ds.data, borderColor: ds.color, backgroundColor: ds.color,
-        borderWidth: ds.width || 2, borderDash: ds.dash || [], pointRadius: 0, pointHoverRadius: 3, tension: 0.25, spanGaps: false,
+        borderWidth: ds.width || 2, borderDash: ds.dash || [],
+        // Un point par donnée, trous reliés ; pas pour la pluie ni pour les courbes calculées (médiane, cumul)
+        pointRadius: dotted(ds) ? (ds.data.length > 1500 ? 1 : 2) : 0,
+        pointHoverRadius: dotted(ds) ? 4 : 3,
+        tension: 0.25,
+        spanGaps: dotted(ds),
         yAxisID: ds.axis === 'y2' ? 'y2' : 'y'
       };
     });
