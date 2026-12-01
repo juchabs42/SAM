@@ -1,18 +1,21 @@
 // SAM Administration — réservé aux administrateurs SAM.
-// Trois volets : comptes (fonction Supabase « sam-admin », demandes d'accès), stations (table
-// stations, collecte Comsag), capteurs (mesures brutes de chaque station, dictionnaire des capteurs).
+// Quatre volets : comptes (fonction Supabase « sam-admin », demandes d'accès), stations (table
+// stations, collecte Comsag), capteurs (mesures brutes de chaque station, dictionnaire des capteurs),
+// fiche (câblage des dataloggers Comsag, voir admin-fiches.js).
 import { stationState, stationToWatch } from '../core/stations.js';
 import { escapeHtml, formatNumber, fetchAllRows, storage } from '../core/util.js';
 import { icons } from '../core/icons.js';
 import { createZoomGroup, enableChartZoom, resetZoomGroup, timeAxis, timeTicksPlugin } from '../core/charts.js';
 import { createStationDialog } from '../core/station-dialog.js';
+import { mountFiches } from './admin-fiches.js';
 
 const TZ = 'Europe/Paris';
 const HOUR = 3600000;
 const TABS = [
   { id: 'comptes', label: 'Comptes', icon: icons.users },
   { id: 'stations', label: 'Stations', icon: icons.station },
-  { id: 'capteurs', label: 'Capteurs', icon: icons.activity }
+  { id: 'capteurs', label: 'Capteurs', icon: icons.activity },
+  { id: 'fiche', label: 'Fiche', icon: icons.edit }
 ];
 // Capteurs rangés dans des colonnes dédiées de station_mesures ; les autres sont dans « autres ».
 const BASE_COLUMNS = { t1: 't_air', hyg1: 'hr', pluv: 'pluie' };
@@ -115,6 +118,9 @@ const TEMPLATE = `
         <div id="staList" class="adm-list"></div>
       </div>
     </section>
+
+    <!-- Fiche (câblage des dataloggers, js/tools/admin-fiches.js) ------------ -->
+    <section class="adm-panel" data-panel="fiche" role="tabpanel" id="admFiches"></section>
 
     <!-- Capteurs ----------------------------------------------------------- -->
     <section class="adm-panel" data-panel="capteurs" role="tabpanel">
@@ -243,6 +249,9 @@ export async function mount(root, ctx) {
   // Pastille de l'onglet Administration (barre du haut) à recalculer
   const signalAttention = () => window.dispatchEvent(new CustomEvent('sam:attention'));
   const capZoom = createZoomGroup();
+  // Fiches de câblage des dataloggers (onglet Fiche)
+  const fiches = mountFiches($('admFiches'), { supabase, toast: (m, d) => ctx.ui.toast(m, d), confirmAction: (...a) => confirmAction(...a) });
+  ctx.scope.add(() => fiches.dispose());
 
   // ---------------------------------------------------------------------------
   // Accès : administrateurs uniquement (les droits réels sont contrôlés par Supabase)
@@ -266,6 +275,7 @@ export async function mount(root, ctx) {
     if (id === 'comptes') loadRequests();
     if (id === 'stations') loadStations();
     if (id === 'capteurs') loadSensorsTab();
+    if (id === 'fiche') fiches.load();
   }
 
   function confirmAction(title, text, okLabel = 'Confirmer') {

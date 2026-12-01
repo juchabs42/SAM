@@ -15,7 +15,7 @@ L'application s'ouvre sur l'onglet Données. Guide de reprise complet : « Guide
 | Suivi phénologique | Supabase + Open-Meteo | lecture, saisie admin et full admin |
 | Tavelure | Supabase | lecture, saisie admin et full admin |
 | Piégeage | Supabase | lecture, saisie admin et full admin |
-| Administration (comptes, demandes d'accès, stations, capteurs) | Supabase + fonction `sam-admin` | full admin uniquement |
+| Administration (comptes, demandes d'accès, stations, capteurs, fiches de câblage) | Supabase + fonction `sam-admin` | full admin uniquement |
 | Aide (questions fréquentes, contact) | — | tous les comptes |
 
 **Rôles**
@@ -40,6 +40,15 @@ les comptes : graphiques, encarts, résumé journalier et exports de l’onglet 
 la carte, et Bilan irrigation (qui garde alors la pluie d’Open-Meteo). Les mesures ne sont pas
 effacées : elles restent consultables dans Administration → Capteurs. Nécessite
 `supabase/capteurs_masques.sql`.
+
+**Fiches de câblage** (Administration → Fiche) : une fiche par datalogger Comsag SILO V4, sans lien
+avec l'onglet Stations. Pour chaque borne (SND1 à SND6, DEC1 à DEC3, EXT1, EXT2, TMP/HYG 1 et 2,
+SENTEK), le capteur branché (liste limitée aux capteurs possibles sur la borne), les couleurs de fils
+et, pour DEC1 à DEC3, la position des 3 switchs (préremplie d'après le schéma Comsag, signalée en
+rouge si elle diffère). Enregistrement automatique ; hors réseau, les modifications restent sur
+l'appareil et partent au retour de la connexion. Impression A4 : une fiche, toutes les fiches, ou
+une fiche vierge à remplir à la main. Table `fiches_cablage`, full admin seulement
+(`supabase/fiches_cablage.sql`).
 
 **Demandes d'accès** : la page de connexion propose « Demander un accès » (formulaire public :
 coordonnées, structure, profil, message, accord RGPD). Les demandes arrivent dans Administration →
