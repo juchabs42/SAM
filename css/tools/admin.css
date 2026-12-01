@@ -521,7 +521,16 @@
   html:has(body.fch-printing), body.fch-printing { height: auto !important; min-height: 0 !important; overflow: visible !important; background: #fff; }
   body.fch-printing #fchPrintArea { margin: 0; padding: 0; }
   #fchPrintArea .fch-sheet { zoom: .86; break-after: page; page-break-after: always; font-size: 11px; line-height: 1.25; }
-  #fchPrintArea .fch-sheet.is-blank { zoom: .9; }
+  #fchPrintArea .fch-sheet.is-blank { zoom: 1; }
+  #fchPrintArea .is-blank .fch-info { gap: 4px 14px; margin-bottom: 12px; }
+  #fchPrintArea .is-blank .fch-line { min-height: 26px; }
+  #fchPrintArea .is-blank .fch-table { font-size: 12px; }
+  #fchPrintArea .is-blank .fch-table td { padding: 4px 6px; height: 26px; }
+  #fchPrintArea .is-blank .fch-table tr.fch-zh td { height: auto; padding: 2px 6px; }
+  #fchPrintArea .is-blank .fch-h { margin: 12px 0 5px; }
+  #fchPrintArea .is-blank .fch-checks label { min-height: 26px; }
+  #fchPrintArea .is-blank .fch-table th:nth-child(4) { width: 24%; }
+  #fchPrintArea .is-blank .fch-table td:nth-child(4) { border-left: 1px dotted var(--sam-line); }
   #fchPrintArea .fch-sheet:last-child { break-after: auto; page-break-after: auto; }
   #fchPrintArea .fch-info { gap: 2px 12px; margin-bottom: 8px; }
   #fchPrintArea .fch-line { min-height: 20px; padding: 1px 0; font-size: 12px; }
@@ -544,7 +553,7 @@
   #fchPrintArea .fch-sheet { break-inside: avoid; }
   #fchPrintArea .fch-checks label { min-height: 0; }
   #fchPrintArea .fch-notes { min-height: 22px; }
-  #fchPrintArea .fch-notes.is-blank { min-height: 64px; }
+  #fchPrintArea .fch-notes.is-blank { min-height: 80px; }
 }
 .tool-admin .fch-sheet textarea.adm-input { width: 100%; }
 .tool-admin .fch-head h3 { margin: 0; font-size: 1.4rem; }

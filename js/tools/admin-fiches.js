@@ -108,7 +108,7 @@ function sheet(f, mode) {
   return `<section class="fch-sheet${blank ? ' is-blank' : ''}">
     <div class="fch-head"><h3>Fiche station ${blank ? '' : esc(f.nom || 'sans nom')}</h3><div>Réseau SAM · Datalogger Comsag SILO V4${blank ? '' : `<br>${nb} borne${nb > 1 ? 's' : ''} utilisée${nb > 1 ? 's' : ''}`}</div></div>
     <div class="fch-info">${info}</div>
-    ${board(f, blank)}
+    ${blank ? '' : board(f, blank)}
     <h4 class="fch-h">Récapitulatif des branchements</h4>
     <div class="fch-scroll">${table(f, mode)}</div>
     <h4 class="fch-h">Vérifications</h4><div class="fch-checks">${ck}</div>
