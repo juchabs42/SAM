@@ -712,7 +712,7 @@ body.is-gated { background: var(--sam-red-900); }
 .sam-formule h2 { margin: 0; font-size: 1rem; }
 .sam-formule > p { margin: 6px 0 0; color: var(--sam-muted); font-size: .88rem; line-height: 1.45; }
 .sam-formule-prix { margin: 0; color: var(--sam-red-700); font-weight: 700; font-size: 1.05rem; white-space: nowrap; }
-.sam-formule-prix span { color: var(--sam-muted); font-weight: 400; font-size: .82rem; }
+.sam-formule-prix span { color: var(--sam-muted); font-weight: 400; font-size: .82rem; white-space: normal; }
 .sam-formule-options { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
 .sam-formule-options li { display: flex; justify-content: space-between; gap: 12px; padding-top: 6px; border-top: 1px solid var(--sam-line); color: var(--sam-muted); font-size: .88rem; }
 .sam-formule-options strong { color: var(--sam-ink, #1e2126); }
