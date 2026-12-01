@@ -68,9 +68,12 @@ function table(f, mode) { // edit | print | blank
   let h = '<table class="fch-table"><thead><tr><th>Borne</th><th>Capteur branché</th><th>Câblage</th><th>Repère, profondeur, n° capteur</th></tr></thead><tbody>';
   for (const Z of ZONES) {
     h += `<tr class="fch-zh"><td colspan="4">${Z.t}</td></tr>`;
+    // Fiche remplie imprimée : les bornes libres d'une zone tiennent sur une seule ligne.
+    const libres = mode === 'print' ? Z.ports.filter(p => !f.branchements[p.id]?.o).map(p => p.id) : [];
     for (const p of Z.ports) {
       const v = f.branchements[p.id] || {};
       const o = v.o;
+      if (libres.includes(p.id)) continue;
       let cap; let inf; let wire;
       if (mode === 'edit') {
         cap = `<select class="adm-input" data-port="${p.id}" aria-label="Capteur sur ${p.id}"><option value="">— Non branché —</option>${p.o.map(k => `<option value="${k}"${o === k ? ' selected' : ''}>${OPT[k].l}</option>`).join('')}</select>`;
@@ -91,6 +94,7 @@ function table(f, mode) { // edit | print | blank
       if (Z.z === 2 && mode === 'blank') wire = dip('');
       h += `<tr${o ? '' : ' class="is-off"'}><td>${p.id}</td><td>${cap}</td><td>${wire}</td><td>${inf}</td></tr>`;
     }
+    if (libres.length) h += `<tr class="fch-libres"><td>${libres.join(', ')}</td><td colspan="3" class="fch-mute">Non branché${libres.length > 1 ? 's' : ''}</td></tr>`;
   }
   return h + '</tbody></table>';
 }
@@ -237,11 +241,16 @@ export function mountFiches(root, { supabase, toast, confirmAction }) {
       area.id = 'fchPrintArea';
       document.body.appendChild(area);
     }
+    // La fiche reste en place jusqu'à la sortie de l'onglet : sur téléphone (et parfois sur ordinateur),
+    // window.print() rend la main avant d'avoir mis la page en forme ; vider la zone trop tôt
+    // ferait imprimer tout l'écran de saisie (plusieurs pages).
     area.innerHTML = html;
     document.body.classList.add('fch-printing');
-    const done = () => { document.body.classList.remove('fch-printing'); area.innerHTML = ''; window.removeEventListener('afterprint', done); };
-    window.addEventListener('afterprint', done);
-    setTimeout(() => { window.print(); setTimeout(done, 1000); }, 50);
+    setTimeout(() => window.print(), 50);
+  }
+  function clearPrint() {
+    document.body.classList.remove('fch-printing');
+    document.getElementById('fchPrintArea')?.remove();
   }
 
   // Événements -----------------------------------------------------------------
@@ -339,5 +348,5 @@ export function mountFiches(root, { supabase, toast, confirmAction }) {
   });
   window.addEventListener('online', flush);
 
-  return { load: () => (st.loaded ? flush() : load()), dispose: () => window.removeEventListener('online', flush) };
+  return { load: () => (st.loaded ? flush() : load()), dispose: () => { window.removeEventListener('online', flush); clearPrint(); }, clearPrint };
 }

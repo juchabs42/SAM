@@ -276,6 +276,7 @@ export async function mount(root, ctx) {
     if (id === 'stations') loadStations();
     if (id === 'capteurs') loadSensorsTab();
     if (id === 'fiche') fiches.load();
+    else fiches.clearPrint();
   }
 
   function confirmAction(title, text, okLabel = 'Confirmer') {
