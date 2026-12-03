@@ -6,7 +6,7 @@
 //                     suivie vient de mesurer une température sous le seuil choisi ;
 //   - « prevision » : chaque soir vers 18 h : la prévision Open-Meteo de la nuit, au point
 //                     de la station, descend sous le seuil.
-//   - « stations »  : toutes les 15 minutes : une station se tait depuis plus de 3 heures,
+//   - « stations »  : toutes les 15 minutes : une station se tait depuis plus de 12 heures,
 //                     mail aux comptes « full admin » (supabase/stations_muettes.sql).
 // Et par le site (compte connecté) : « test » envoie une alerte d'essai au compte appelant.
 //
@@ -172,7 +172,7 @@ async function prevision(admin: Any) {
   return { alertes: (data ?? []).length, envoyees: faites.length };
 }
 
-// Stations muettes depuis plus de 3 heures : un mail aux « full admin », une fois par interruption
+// Stations muettes depuis plus de 12 heures : un mail aux « full admin », une fois par interruption
 async function stations(admin: Any) {
   const { data, error } = await admin.rpc('sam_stations_muettes');
   if (error) throw error;
@@ -186,7 +186,7 @@ async function stations(admin: Any) {
     : `SAM : ${liste.length} stations ne transmettent plus`;
   const lignes = [
     ...liste.map((s: Any) => `${s.station_nom} : dernière mesure le ${quand(s.derniere_mesure)}.`),
-    'Aucune mesure reçue depuis plus de 3 heures. Vous ne recevrez pas d\'autre mail pour ces stations avant qu\'elles aient retransmis.'
+    'Aucune mesure reçue depuis plus de 12 heures. Vous ne recevrez pas d\'autre mail pour ces stations avant qu\'elles aient retransmis.'
   ];
   const pied = 'Mail envoyé aux comptes « full admin » de SAM. Détail : https://sam.juju-chabat42.workers.dev/#/admin';
   let envoyes = 0;

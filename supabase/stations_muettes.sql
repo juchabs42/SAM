@@ -5,7 +5,7 @@
 -- À exécuter après alertes_gel.sql. Exécuté le 24/11/2026.
 --
 -- 1. Station muette : une station posée et active dont la dernière mesure a plus de
---    3 heures déclenche un mail aux comptes « full admin », une seule fois par
+--    12 heures déclenche un mail aux comptes « full admin », une seule fois par
 --    interruption (nouveau mail seulement si elle a retransmis entre-temps).
 --    Vérification toutes les 15 minutes ; l'envoi passe par la fonction sam-alertes
 --    (mode « stations »), avec la clé Brevo des alertes gel.
@@ -16,7 +16,7 @@
 -- 1. Mémoire du dernier mail envoyé pour chaque station
 alter table public.stations add column if not exists alerte_muette_le timestamptz;
 
--- Stations muettes depuis plus de 3 heures, pas encore signalées pour cette interruption
+-- Stations muettes depuis plus de 12 heures, pas encore signalées pour cette interruption
 create or replace function public.sam_stations_muettes()
 returns table (station_id text, station_nom text, derniere_mesure timestamptz)
 language sql
@@ -28,7 +28,7 @@ as $$
   from public.stations s
   where s.installee and s.active
     and s.derniere_mesure is not null
-    and s.derniere_mesure < now() - interval '3 hours'
+    and s.derniere_mesure < now() - interval '12 hours'
     and (s.alerte_muette_le is null or s.alerte_muette_le < s.derniere_mesure)
   order by s.nom;
 $$;
@@ -69,7 +69,7 @@ grant execute on function public.sam_stations_muettes_marquer(text[]) to service
 update public.stations
 set alerte_muette_le = now()
 where installee and active and derniere_mesure is not null
-  and derniere_mesure < now() - interval '3 hours'
+  and derniere_mesure < now() - interval '12 hours'
   and alerte_muette_le is null;
 
 do $$
