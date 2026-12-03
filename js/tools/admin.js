@@ -30,10 +30,11 @@ const hourKeyFormat = new Intl.DateTimeFormat('fr-FR', { timeZone: TZ, hour: '2-
 // Formules d'abonnement des comptes « normal » (supabase/formules.sql)
 const FORMULES = {
   complete: { label: 'Complète', help: 'données des stations et les 6 Outils SAM (avec les prévisions)' },
-  meteo: { label: 'Météo', help: 'données des stations, cartographie et alertes gel sur mesure, sans prévisions' },
+  // Plus proposée aux nouveaux comptes (03/12/2026) : visible seulement pour un compte qui l'a déjà
+  meteo: { label: 'Météo (ancienne formule)', help: 'données des stations, cartographie et alertes gel sur mesure, sans prévisions', retiree: true },
   outils: { label: 'Outils SAM', help: 'les 6 Outils SAM avec les prévisions, sans les données des stations' }
 };
-const FORMULE_CHOIX = (name, value) => `<div class="adm-formule-choix">${Object.entries(FORMULES).map(([k, f]) => `<label class="adm-check"><input type="radio" name="${name}" value="${k}"${k === value ? ' checked' : ''}><span><strong>${f.label}</strong> : ${f.help}</span></label>`).join('')}</div>`;
+const FORMULE_CHOIX = (name, value) => `<div class="adm-formule-choix">${Object.entries(FORMULES).filter(([k, f]) => !f.retiree || k === value).map(([k, f]) => `<label class="adm-check"><input type="radio" name="${name}" value="${k}"${k === value ? ' checked' : ''}><span><strong>${f.label}</strong> : ${f.help}</span></label>`).join('')}</div>`;
 const dansUnMois = () => {
   const d = new Date();
   d.setMonth(d.getMonth() + 1);
