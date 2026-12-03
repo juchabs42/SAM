@@ -567,3 +567,17 @@
 
 .fch-table tr.fch-libres td { font-weight: 400; font-size: .78rem; }
 .fch-table tr.fch-libres td:first-child { color: var(--sam-muted); font-weight: 600; white-space: normal; }
+
+/* Groupes de comptes */
+.tool-admin .adm-groupe-filtre { width: auto; min-width: 170px; }
+.tool-admin .adm-groupe-ligne th { padding: 14px 10px 6px; text-align: left; font-size: .95rem; font-weight: 700; color: var(--sam-red-700, #a20117); background: transparent; border-bottom: 2px solid var(--sam-line); }
+.tool-admin .adm-groupe-ligne th span { margin-left: 6px; font-weight: 500; font-size: .82rem; color: var(--sam-muted); }
+.tool-admin .adm-grp-ajout { display: flex; gap: 8px; }
+.tool-admin .adm-grp-ajout .adm-input { flex: 1; }
+.tool-admin .adm-grp-liste { display: grid; gap: 8px; max-height: 50vh; overflow: auto; }
+.tool-admin .adm-grp-ligne { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; }
+@media (max-width: 860px) {
+  .tool-admin .adm-groupe-ligne, .tool-admin .adm-groupe-ligne th { display: block; }
+  .tool-admin .adm-grp-ligne { grid-template-columns: 1fr auto; }
+  .tool-admin .adm-grp-ligne .adm-muted { grid-column: 1; }
+}

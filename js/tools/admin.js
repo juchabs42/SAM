@@ -93,6 +93,8 @@ const TEMPLATE = `
           </div>
           <div class="adm-actions">
             <input type="search" id="accSearch" class="adm-input" placeholder="Rechercher un nom, une adresse, une structure" aria-label="Rechercher un compte">
+            <select id="accGroupeFiltre" class="adm-input adm-groupe-filtre hidden" aria-label="Filtrer par groupe"></select>
+            <button type="button" class="adm-button" id="accGroupesBtn">Groupes</button>
             <button type="button" class="adm-button is-primary" id="accInviteBtn">+ Inviter un compte</button>
           </div>
         </div>
@@ -190,6 +192,7 @@ const TEMPLATE = `
           <option value="full">Full admin : tout, y compris comptes et stations</option>
         </select>
       </label>
+      <label class="adm-field" id="accGroupeBloc">Groupe<select id="accGroupe" class="adm-input"></select></label>
       <fieldset class="adm-formule" id="accFormuleBloc">
         <legend>Formule</legend>
         ${FORMULE_CHOIX('accFormule', 'complete')}
@@ -205,6 +208,20 @@ const TEMPLATE = `
         <button type="submit" class="adm-button is-primary" id="accSubmit">Envoyer l’invitation</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- Groupes de comptes ---------------------------------------------------- -->
+  <dialog class="adm-dialog" id="grpDialog" aria-labelledby="grpTitre">
+    <div class="adm-form">
+      <h2 id="grpTitre">Groupes de comptes</h2>
+      <p class="adm-sub">Rattachez chaque compte à sa structure (OP, coopérative…) depuis sa fiche utilisateur. Les groupes servent au classement : ils ne changent pas les droits d’accès.</p>
+      <form id="grpForm" class="adm-grp-ajout" novalidate>
+        <input id="grpNom" class="adm-input" maxlength="80" placeholder="Nom du groupe" aria-label="Nom du nouveau groupe" autocomplete="off">
+        <button type="submit" class="adm-button is-primary">Créer</button>
+      </form>
+      <div id="grpListe" class="adm-grp-liste"></div>
+      <div class="adm-dialog-actions"><button type="button" class="adm-button" data-close>Fermer</button></div>
+    </div>
   </dialog>
 
   <!-- Fiche utilisateur ------------------------------------------------------ -->
@@ -335,7 +352,8 @@ export async function mount(root, ctx) {
       const [data, gel, formules] = await Promise.all([
         callAdmin('list'),
         supabase.rpc('sam_alertes_gel_comptes').then(({ data: rows, error }) => (error ? null : rows)).catch(() => null),
-        supabase.from('sam_formules').select('email,formule,acces_jusqu').then(({ data: rows, error }) => (error ? null : rows)).catch(() => null)
+        supabase.from('sam_formules').select('email,formule,acces_jusqu').then(({ data: rows, error }) => (error ? null : rows)).catch(() => null),
+        chargerGroupes()
       ]);
       state.formules = formules ? new Map(formules.map(f => [f.email, f])) : null;
       state.gel = gel ? new Map(gel.map(g => [g.user_id, g])) : null;
@@ -393,9 +411,10 @@ export async function mount(root, ctx) {
   function renderAccounts() {
     const list = state.accounts || [];
     const query = $('accSearch').value.trim().toLowerCase();
-    const shown = query
-      ? list.filter(a => [a.email, a.prenom, a.nom, a.structure, a.fonction, a.commune, a.telephone].some(v => String(v || '').toLowerCase().includes(query)))
-      : list;
+    const filtre = state.groupes ? $('accGroupeFiltre').value : '';
+    const shown = list
+      .filter(a => !query || [a.email, a.prenom, a.nom, a.structure, a.fonction, a.commune, a.telephone, groupeDe(a)?.nom].some(v => String(v || '').toLowerCase().includes(query)))
+      .filter(a => !filtre || (filtre === 'aucun' ? !groupeDe(a) : groupeDe(a)?.id === filtre));
     const count = role => list.filter(a => roleOf(a) === role).length;
     const pending = list.filter(a => !a.confirmed).length;
     $('accSummary').textContent = `${list.length} compte${list.length > 1 ? 's' : ''} · ${count('full')} full admin · ${count('admin')} admin · ${count('conseiller')} conseiller${count('conseiller') > 1 ? 's' : ''} · ${count('normal')} normal${pending ? ` · ${pending} invitation${pending > 1 ? 's' : ''} en attente` : ''}`;
@@ -408,14 +427,23 @@ export async function mount(root, ctx) {
         : 'exécutez une fois <code>supabase/activite_comptes.sql</code> dans Supabase (<em>SQL Editor</em>), puis mettez à jour la fonction <code>sam-admin</code> (<em>Edge Functions</em> → <em>sam-admin</em> → <em>Code</em> : coller <code>supabase/functions/sam-admin/index.ts</code> → <em>Deploy</em>).'}`;
     }
     if (!shown.length) {
-      $('accList').innerHTML = `<p class="adm-empty">${query ? 'Aucun compte ne correspond à la recherche.' : 'Aucun compte.'}</p>`;
+      $('accList').innerHTML = `<p class="adm-empty">${query || filtre ? 'Aucun compte ne correspond à la recherche.' : 'Aucun compte.'}</p>`;
       return;
     }
     const meId = ctx.user?.id;
+    // Classement par groupe (groupes par ordre alphabétique, « Sans groupe » à la fin)
+    const sections = [];
+    if (state.groupes?.length) {
+      for (const g of [...state.groupes, null]) {
+        const rows = shown.filter(a => (groupeDe(a)?.id || null) === (g?.id || null));
+        if (rows.length) sections.push({ titre: g ? g.nom : 'Sans groupe', rows });
+      }
+    } else sections.push({ titre: null, rows: shown });
+    const nbCol = state.gel ? 7 : 6;
     $('accList').innerHTML = `
       <table class="adm-table">
         <thead><tr><th>Personne</th><th>Structure</th><th>Rôle</th><th>Statut</th><th>Dernière activité</th>${state.gel ? '<th>Alertes gel</th>' : ''}<th><span class="sr-only">Fiche</span></th></tr></thead>
-        <tbody>${shown.map(a => {
+        ${sections.map(sec => `<tbody>${sec.titre ? `<tr class="adm-groupe-ligne"><th colspan="${nbCol}" scope="colgroup">${escapeHtml(sec.titre)} <span>${sec.rows.length} compte${sec.rows.length > 1 ? 's' : ''}</span></th></tr>` : ''}${sec.rows.map(a => {
           const status = accountStatus(a);
           const name = [a.prenom, a.nom].filter(Boolean).join(' ');
           const self = a.id === meId;
@@ -430,7 +458,7 @@ export async function mount(root, ctx) {
             ${state.gel ? `<td data-label="Alertes gel"><div>${gelResume(state.gel.get(a.id))}</div></td>` : ''}
             <td class="adm-cell-actions"><button type="button" class="adm-button is-small" data-fiche="${escapeHtml(a.id)}">Fiche utilisateur</button></td>
           </tr>`;
-        }).join('')}</tbody>
+        }).join('')}</tbody>`).join('')}
       </table>`;
   }
 
@@ -550,6 +578,12 @@ export async function mount(root, ctx) {
         </dl>
         <p class="adm-hint">Saisies par la personne dans « Mon compte » ou lors de l’invitation${a.profil_maj ? ` ; dernière mise à jour le ${escapeHtml(fmtDateTime(a.profil_maj))}` : ''}.</p>
       </section>
+
+      ${state.groupes ? `<section class="adm-fiche-bloc">
+        <h3>Groupe</h3>
+        <label class="adm-field">Structure de rattachement<select id="ficheGroupe" class="adm-input">${optionsGroupes(groupeDe(a)?.id || '')}</select></label>
+        <p class="adm-hint">Enregistré dès le choix. Les groupes se créent avec le bouton « Groupes » de la liste des comptes.</p>
+      </section>` : ''}
 
       <section class="adm-fiche-bloc">
         <h3>Connexion</h3>
@@ -671,7 +705,20 @@ export async function mount(root, ctx) {
       if (button.isConnected) button.disabled = false;
     }
   });
-  $('accFiche').addEventListener('change', event => {
+  $('accFiche').addEventListener('change', async event => {
+    if (event.target.id === 'ficheGroupe') {
+      const a = (state.accounts || []).find(x => x.id === ficheId);
+      try {
+        await rattacherGroupe(a.email, event.target.value || null);
+        const g = state.groupes.find(x => x.id === event.target.value);
+        ctx.ui.toast(g ? `Compte rattaché au groupe « ${g.nom} ».` : 'Compte retiré de son groupe.');
+        renderAccounts();
+      } catch (error) {
+        ctx.ui.toast(`Groupe non enregistré : ${error.message}`, 6000);
+        renderFiche();
+      }
+      return;
+    }
     if (event.target.name !== 'ficheRole') return;
     const a = (state.accounts || []).find(x => x.id === ficheId);
     const button = $('accFiche').querySelector('[data-fiche-act="role"]');
@@ -697,6 +744,8 @@ export async function mount(root, ctx) {
       $('accRole').value = 'normal';
     }
     majBlocFormule();
+    $('accGroupeBloc').hidden = !state.groupes?.length;
+    if (state.groupes) $('accGroupe').innerHTML = optionsGroupes($('accGroupeFiltre').value && $('accGroupeFiltre').value !== 'aucun' ? $('accGroupeFiltre').value : '');
     $('accFromRequest').classList.toggle('hidden', !request);
     $('accFromRequest').textContent = request ? `Demande d’accès du ${fmtDateTime(request.cree_le)} : elle sera marquée « traitée » une fois l’invitation envoyée.` : '';
     $('accDialog').showModal();
@@ -715,6 +764,102 @@ export async function mount(root, ctx) {
     if (!event.target.closest('[data-decouverte="fiche"]')) return;
     $('accFiche').querySelector('input[name="ficheFormule"][value="complete"]').checked = true;
     $('ficheJusqu').value = dansUnMois();
+  });
+
+  // Groupes de comptes (supabase/groupes_comptes.sql) : classement par structure, full admin
+  const groupeDe = a => {
+    const id = state.membres?.get(String(a.email || '').toLowerCase());
+    return id ? state.groupes?.find(g => g.id === id) || null : null;
+  };
+  const optionsGroupes = selected => `<option value="">Aucun groupe</option>${(state.groupes || []).map(g => `<option value="${escapeHtml(g.id)}"${g.id === selected ? ' selected' : ''}>${escapeHtml(g.nom)}</option>`).join('')}`;
+  const trierGroupes = () => state.groupes.sort((x, y) => x.nom.localeCompare(y.nom, 'fr'));
+  async function chargerGroupes() {
+    try {
+      const [{ data: groupes, error: e1 }, { data: membres, error: e2 }] = await Promise.all([
+        supabase.from('sam_groupes_comptes').select('id,nom'),
+        supabase.from('sam_groupe_membres').select('email,groupe_id')
+      ]);
+      if (e1 || e2) throw e1 || e2;
+      state.groupes = (groupes || []).map(g => ({ ...g, id: String(g.id) }));
+      trierGroupes();
+      state.membres = new Map((membres || []).map(m => [m.email, String(m.groupe_id)]));
+    } catch {
+      state.groupes = null;
+      state.membres = null;
+    }
+    majFiltreGroupes();
+  }
+  function majFiltreGroupes() {
+    const sel = $('accGroupeFiltre');
+    const avant = sel.value;
+    sel.classList.toggle('hidden', !state.groupes?.length);
+    $('accGroupesBtn').classList.toggle('hidden', !state.groupes);
+    if (!state.groupes) return;
+    sel.innerHTML = `<option value="">Tous les groupes</option>${state.groupes.map(g => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.nom)}</option>`).join('')}<option value="aucun">Sans groupe</option>`;
+    sel.value = [...sel.options].some(o => o.value === avant) ? avant : '';
+  }
+  async function rattacherGroupe(email, groupeId) {
+    email = String(email).toLowerCase();
+    const { error } = groupeId
+      ? await supabase.from('sam_groupe_membres').upsert({ email, groupe_id: groupeId, maj_le: new Date().toISOString() }, { onConflict: 'email' })
+      : await supabase.from('sam_groupe_membres').delete().eq('email', email);
+    if (error) throw error;
+    if (groupeId) state.membres.set(email, groupeId); else state.membres.delete(email);
+  }
+  function renderGroupes() {
+    const nb = id => [...(state.membres?.values() || [])].filter(g => g === id).length;
+    $('grpListe').innerHTML = state.groupes?.length
+      ? state.groupes.map(g => `<div class="adm-grp-ligne" data-grp="${escapeHtml(g.id)}">
+          <input class="adm-input" value="${escapeHtml(g.nom)}" maxlength="80" aria-label="Nom du groupe ${escapeHtml(g.nom)}" data-grp-nom>
+          <span class="adm-muted">${nb(g.id)} compte${nb(g.id) > 1 ? 's' : ''}</span>
+          <button type="button" class="adm-button is-small is-danger" data-grp-suppr>Supprimer</button>
+        </div>`).join('')
+      : '<p class="adm-empty">Aucun groupe pour l’instant.</p>';
+  }
+  $('accGroupeFiltre').addEventListener('change', () => renderAccounts());
+  $('accGroupesBtn').addEventListener('click', () => { renderGroupes(); $('grpDialog').showModal(); $('grpNom').focus(); });
+  $('grpDialog').addEventListener('close', () => { majFiltreGroupes(); renderAccounts(); if ($('accFiche').open) renderFiche(); });
+  $('grpForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const nom = $('grpNom').value.trim();
+    if (!nom) return;
+    if (state.groupes.some(g => g.nom.toLowerCase() === nom.toLowerCase())) { ctx.ui.toast('Ce groupe existe déjà.'); return; }
+    const { data, error } = await supabase.from('sam_groupes_comptes').insert({ nom }).select('id,nom').single();
+    if (error) { ctx.ui.toast(`Groupe non créé : ${error.message}`, 6000); return; }
+    state.groupes.push({ ...data, id: String(data.id) });
+    trierGroupes();
+    $('grpNom').value = '';
+    renderGroupes();
+  });
+  $('grpListe').addEventListener('change', async event => {
+    const input = event.target.closest('[data-grp-nom]');
+    if (!input) return;
+    const id = input.closest('[data-grp]').dataset.grp;
+    const g = state.groupes.find(x => x.id === id);
+    const nom = input.value.trim();
+    if (!nom || nom === g.nom) { input.value = g.nom; return; }
+    const { error } = await supabase.from('sam_groupes_comptes').update({ nom }).eq('id', id);
+    if (error) { ctx.ui.toast(`Nom non enregistré : ${error.message}`, 6000); input.value = g.nom; return; }
+    g.nom = nom;
+    trierGroupes();
+    ctx.ui.toast(`Groupe renommé « ${nom} ».`);
+  });
+  $('grpListe').addEventListener('click', async event => {
+    if (!event.target.closest('[data-grp-suppr]')) return;
+    const id = event.target.closest('[data-grp]').dataset.grp;
+    const g = state.groupes.find(x => x.id === id);
+    $('grpDialog').close();
+    const ok = await confirmAction(`Supprimer le groupe « ${g.nom} » ?`, 'Les comptes du groupe ne sont pas supprimés : ils passent « Sans groupe ».', 'Supprimer');
+    if (ok) {
+      const { error } = await supabase.from('sam_groupes_comptes').delete().eq('id', id);
+      if (error) ctx.ui.toast(`Groupe non supprimé : ${error.message}`, 6000);
+      else {
+        state.groupes = state.groupes.filter(x => x.id !== id);
+        for (const [email, gid] of state.membres) if (gid === id) state.membres.delete(email);
+      }
+    }
+    renderGroupes();
+    $('grpDialog').showModal();
   });
 
   async function enregistrerFormule(email, formule, accesJusqu) {
@@ -750,6 +895,7 @@ export async function mount(root, ctx) {
         const formule = $('accDialog').querySelector('input[name="accFormule"]:checked')?.value || 'complete';
         await enregistrerFormule(email, formule, $('accJusqu').value || null).catch(error => { formuleErreur = error; });
       }
+      if (state.groupes && $('accGroupe').value) await rattacherGroupe(email, $('accGroupe').value).catch(error => { formuleErreur = formuleErreur || error; });
       $('accDialog').close();
       ctx.ui.toast(formuleErreur ? `Invitation envoyée à ${email}, mais formule non enregistrée (${formuleErreur.message}) : réglez-la dans sa fiche.` : `Invitation envoyée à ${email}.`, formuleErreur ? 7000 : undefined);
       if (state.inviteRequest) await setRequestStatus(state.inviteRequest, 'traitee', { quiet: true });
