@@ -12,6 +12,9 @@ async function boot() {
 
   if (!auth.configured) {
     await runGate({ message: 'Connexion indisponible : configuration Supabase absente.' });
+  } else if (auth.pendingLink) {
+    // Lien reçu par mail, validé seulement au clic sur « Continuer »
+    await runGate({ mode: 'link' });
   } else if (auth.user && ['recovery', 'invite', 'signup'].includes(auth.linkType)) {
     // Lien reçu par mail (invitation ou mot de passe oublié) : choisir son mot de passe.
     await runGate({ mode: 'password' });

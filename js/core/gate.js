@@ -1,10 +1,10 @@
 // Écran de connexion (obligatoire) : connexion, mot de passe oublié, demande d'accès,
 // code de double authentification, choix du mot de passe après un lien reçu par mail.
-import { auth, signIn, signOut, sendPasswordReset, updatePassword, authErrorMessage, mfaRequired, verifyMfa, requestAccess } from './auth.js';
+import { auth, signIn, signOut, sendPasswordReset, updatePassword, authErrorMessage, mfaRequired, verifyMfa, requestAccess, confirmEmailLink } from './auth.js';
 
 const $ = id => document.getElementById(id);
-const VIEWS = ['login', 'formules', 'reset', 'request', 'mfa', 'password'];
-const FOCUS = { formules: 'sam-gate-tab-formules', login: 'sam-gate-email', reset: 'sam-gate-reset-email', request: 'sam-req-prenom', mfa: 'sam-gate-mfa-code', password: 'sam-gate-new' };
+const VIEWS = ['login', 'formules', 'reset', 'request', 'mfa', 'password', 'link'];
+const FOCUS = { link: 'sam-gate-link-go', formules: 'sam-gate-tab-formules', login: 'sam-gate-email', reset: 'sam-gate-reset-email', request: 'sam-req-prenom', mfa: 'sam-gate-mfa-code', password: 'sam-gate-new' };
 
 function setMessage(id, text = '', isError = false) {
   const el = $(id);
@@ -71,7 +71,32 @@ export function runGate({ mode = 'login', message = '' } = {}) {
       showView('mfa');
     };
 
-    if (mode === 'mfa') {
+    if (mode === 'link') {
+      const invite = auth.pendingLink?.type === 'invite' || auth.pendingLink?.type === 'signup';
+      $('sam-gate-link-title').textContent = invite ? 'Bienvenue sur SAM' : 'Nouveau mot de passe';
+      $('sam-gate-link-text').textContent = invite
+        ? 'Cliquez sur « Continuer » pour activer votre compte et choisir votre mot de passe.'
+        : 'Cliquez sur « Continuer » pour choisir votre nouveau mot de passe.';
+      setMessage('sam-gate-link-message', '');
+      showView('link');
+      $('sam-gate-link-go').onclick = async () => {
+        const go = $('sam-gate-link-go');
+        go.disabled = true;
+        setMessage('sam-gate-link-message', 'Vérification du lien…');
+        try {
+          await confirmEmailLink();
+          setMessage('sam-gate-link-message', '');
+          if (await mfaRequired()) askMfa(showPassword);
+          else showPassword();
+        } catch (error) {
+          auth.pendingLink = null;
+          setMessage('sam-gate-login-message', 'Ce lien n’est plus valable (il a expiré ou a déjà servi). Demandez-en un nouveau avec « Mot de passe oublié ? ».', true);
+          showView('login');
+        } finally {
+          go.disabled = false;
+        }
+      };
+    } else if (mode === 'mfa') {
       askMfa(done);
     } else if (mode === 'password') {
       // Compte protégé par la double authentification : le code avant le nouveau mot de passe.

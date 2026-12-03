@@ -27,12 +27,21 @@ export const auth = {
   linkType: null,
   /** Erreur transmise par un lien expiré ou déjà utilisé. */
   linkError: null,
+  /** Lien « token_hash » pas encore validé : il ne sert qu'au clic sur « Continuer »
+   *  (les antivirus de messagerie qui ouvrent les liens ne le consomment plus). */
+  pendingLink: null,
   onChange: fn => emitter.on(fn)
 };
 
 // Paramètres d'un lien Supabase (#access_token=…&type=recovery ou #error=…),
 // lus avant que le client ne nettoie l'adresse.
 function readAuthLink() {
+  const query = new URLSearchParams(window.location.search);
+  if (query.get('token_hash') && query.get('type')) {
+    auth.pendingLink = { tokenHash: query.get('token_hash'), type: query.get('type') };
+    history.replaceState(history.state, '', `${location.pathname}${location.hash}`);
+    return;
+  }
   const hash = window.location.hash.replace(/^#/, '');
   if (!/(^|&)(access_token|error|error_description|error_code)=/.test(hash)) return;
   const params = new URLSearchParams(hash);
@@ -164,6 +173,18 @@ export async function signOut() {
   } finally {
     await applySession(null);
   }
+}
+
+/** Valide le lien reçu par mail (token_hash) : ouvre la session pour choisir le mot de passe. */
+export async function confirmEmailLink() {
+  const link = auth.pendingLink;
+  if (!auth.client || !link) throw new Error('Lien introuvable.');
+  const { data, error } = await auth.client.auth.verifyOtp({ token_hash: link.tokenHash, type: link.type });
+  if (error) throw error;
+  auth.pendingLink = null;
+  auth.linkType = link.type === 'email' ? 'signup' : link.type;
+  await applySession(data.session);
+  return auth;
 }
 
 /** Envoie le mail « mot de passe oublié » ; le lien ramène sur cette page. */
