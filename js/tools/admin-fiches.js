@@ -139,7 +139,11 @@ export function mountFiches(root, { supabase, toast, confirmAction }) {
       </div>
       <div class="adm-setup hidden" id="fchSetup"></div>
       <div class="fch-layout">
-        <div class="fch-list" id="fchList" aria-label="Fiches"></div>
+        <div class="fch-side">
+          <p class="fch-sel-aide">Cochez les fiches à imprimer.</p>
+          <div class="fch-list" id="fchList" aria-label="Fiches"></div>
+          <button type="button" class="fch-sel-lien" id="fchSelAll">Tout cocher</button>
+        </div>
         <div class="fch-editor" id="fchEditor"></div>
       </div>
     </div>`;
@@ -147,6 +151,8 @@ export function mountFiches(root, { supabase, toast, confirmAction }) {
   const st = { list: [], cur: storage.get('admin.fiches.cur'), loaded: false, missing: false, status: '' };
   let pending = storage.get(PENDING, {}) || {};
   const cur = () => st.list.find(f => f.id === st.cur) || null;
+  // Fiches cochées pour l'impression
+  const choisies = new Set();
 
   const norm = f => ({ ...f, branchements: f.branchements || {}, switchs: f.switchs || {}, verifs: f.verifs || {} });
 
@@ -210,8 +216,17 @@ export function mountFiches(root, { supabase, toast, confirmAction }) {
 
   function renderList() {
     $('fchList').innerHTML = st.list.length
-      ? st.list.map(f => `<button type="button" data-id="${f.id}" class="${f.id === st.cur ? 'is-active' : ''}"><span>${esc(f.nom || 'Sans nom')}</span><small>${used(f)} capt.${f.code ? ' · ' + esc(f.code) : ''}</small></button>`).join('')
+      ? st.list.map(f => `<div class="fch-item${choisies.has(f.id) ? ' is-sel' : ''}"><input type="checkbox" data-sel="${f.id}"${choisies.has(f.id) ? ' checked' : ''} aria-label="Imprimer la fiche ${esc(f.nom || 'Sans nom')}"><button type="button" data-id="${f.id}" class="${f.id === st.cur ? 'is-active' : ''}"><span>${esc(f.nom || 'Sans nom')}</span><small>${used(f)} capt.${f.code ? ' · ' + esc(f.code) : ''}</small></button></div>`).join('')
       : '<p class="adm-sub">Aucune fiche pour l’instant.</p>';
+    majSelection();
+  }
+  function majSelection() {
+    for (const id of [...choisies]) if (!st.list.some(f => f.id === id)) choisies.delete(id);
+    const n = choisies.size;
+    $('fchPrintAll').textContent = n ? `Imprimer la sélection (${n})` : 'Imprimer toutes';
+    $('fchPrintAll').classList.toggle('is-primary', n > 0);
+    $('fchSelAll').hidden = !st.list.length;
+    $('fchSelAll').textContent = n ? 'Tout décocher' : 'Tout cocher';
   }
 
   function render() {
@@ -254,6 +269,17 @@ export function mountFiches(root, { supabase, toast, confirmAction }) {
   }
 
   // Événements -----------------------------------------------------------------
+  $('fchList').addEventListener('change', e => {
+    const c = e.target.closest('input[data-sel]');
+    if (!c) return;
+    if (c.checked) choisies.add(c.dataset.sel); else choisies.delete(c.dataset.sel);
+    c.closest('.fch-item')?.classList.toggle('is-sel', c.checked);
+    majSelection();
+  });
+  $('fchSelAll').addEventListener('click', () => {
+    if (choisies.size) choisies.clear(); else st.list.forEach(f => choisies.add(f.id));
+    renderList();
+  });
   $('fchList').addEventListener('click', e => {
     const b = e.target.closest('button[data-id]');
     if (!b) return;
@@ -265,7 +291,9 @@ export function mountFiches(root, { supabase, toast, confirmAction }) {
   $('fchBlank').addEventListener('click', () => print(sheet(norm({}), 'blank')));
   $('fchPrintAll').addEventListener('click', () => {
     if (!st.list.length) return toast('Aucune fiche à imprimer.');
-    print(st.list.map(f => sheet(f, 'print')).join(''));
+    // Fiches cochées dans l'ordre de la liste, sinon toutes
+    const aImprimer = choisies.size ? st.list.filter(f => choisies.has(f.id)) : st.list;
+    print(aImprimer.map(f => sheet(f, 'print')).join(''));
   });
 
   const ed = $('fchEditor');

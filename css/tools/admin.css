@@ -431,7 +431,7 @@
    Fiche : câblage des dataloggers Comsag SILO V4 (js/tools/admin-fiches.js)
    Styles non préfixés par .tool-admin : la fiche imprimée est posée dans <body>.
    -------------------------------------------------------------------------- */
-.tool-admin .fch-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 18px; align-items: start; }
+.tool-admin .fch-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 18px; align-items: start; }
 .tool-admin .fch-list { display: grid; gap: 6px; position: sticky; top: calc(var(--sam-topbar-h) + 12px); }
 .tool-admin .fch-list button {
   display: flex; justify-content: space-between; gap: 8px; align-items: center; min-height: 44px; padding: 6px 12px;
@@ -439,6 +439,15 @@
 }
 .tool-admin .fch-list button small { color: var(--sam-muted); font-weight: 400; white-space: nowrap; }
 .tool-admin .fch-list button.is-active { border-color: var(--sam-red-700); background: var(--sam-red-50); color: var(--sam-red-800); }
+.tool-admin .fch-side { display: grid; gap: 8px; min-width: 0; position: sticky; top: calc(var(--sam-topbar-h) + 12px); align-content: start; }
+.tool-admin .fch-side .fch-list { position: static; }
+.tool-admin .fch-sel-aide { margin: 0; font-size: .8rem; color: var(--sam-muted); }
+.tool-admin .fch-item { display: flex; align-items: center; gap: 8px; }
+.tool-admin .fch-item input { width: 18px; height: 18px; flex: none; accent-color: var(--sam-red-700); cursor: pointer; }
+.tool-admin .fch-item button { flex: 1; min-width: 0; }
+.tool-admin .fch-item button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tool-admin .fch-item.is-sel button:not(.is-active) { border-color: var(--sam-red-300, #f0a6b8); }
+.tool-admin .fch-sel-lien { justify-self: start; padding: 2px 0; border: 0; background: none; color: var(--sam-red-700); font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .tool-admin .fch-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
 .tool-admin .fch-tools-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 .tool-admin .fch-status { font-size: .82rem; color: var(--sam-muted); }
@@ -451,7 +460,9 @@
 .tool-admin input.fch-line:focus { border-bottom-color: var(--sam-red-700); }
 @media (max-width: 860px) {
   .tool-admin .fch-layout { grid-template-columns: minmax(0, 1fr); }
+  .tool-admin .fch-side { position: static; }
   .tool-admin .fch-list { position: static; display: flex; overflow-x: auto; }
+  .tool-admin .fch-list .fch-item { flex: none; }
   .tool-admin .fch-list button { flex: none; }
   .tool-admin .fch-sheet { padding: 12px; border: 0; }
 }
