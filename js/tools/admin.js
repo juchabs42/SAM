@@ -15,7 +15,8 @@ const TABS = [
   { id: 'comptes', label: 'Comptes', icon: icons.users },
   { id: 'stations', label: 'Stations', icon: icons.station },
   { id: 'capteurs', label: 'Capteurs', icon: icons.activity },
-  { id: 'fiche', label: 'Fiche', icon: icons.edit }
+  { id: 'fiche', label: 'Fiche', icon: icons.edit },
+  { id: 'formules', label: 'Formules', icon: icons.info }
 ];
 // Capteurs rangés dans des colonnes dédiées de station_mesures ; les autres sont dans « autres ».
 const BASE_COLUMNS = { t1: 't_air', hyg1: 'hr', pluv: 'pluie' };
@@ -124,6 +125,101 @@ const TEMPLATE = `
 
     <!-- Fiche (câblage des dataloggers, js/tools/admin-fiches.js) ------------ -->
     <section class="adm-panel" data-panel="fiche" role="tabpanel" id="admFiches"></section>
+
+    <!-- Formules : référence interne des tarifs et des règles ------------------- -->
+    <section class="adm-panel adm-formules" data-panel="formules" role="tabpanel">
+      <div class="adm-fo-intro">
+        <h2>Formules et tarifs SAM</h2>
+        <p>Référence interne pour répondre aux questions et régler les comptes. Tarifs annuels hors taxes, applicables à partir de 2027. La page Formules de l’écran de connexion n’en montre que la version courte : la ristourne et les comptes partenaires n’y figurent pas.</p>
+      </div>
+
+      <div class="adm-fo-grid">
+        <article class="adm-fo-card">
+          <h3>Organisation de producteurs ou coopérative</h3>
+          <p class="adm-fo-prix">15 € HT <span>par hectare déclaré par l’OP</span></p>
+          <p><b>Pour qui :</b> les OP et coopératives qui possèdent des stations du réseau.</p>
+          <p><b>Ce qui est inclus :</b> accès complet pour l’OP et pour chaque adhérent qui demande un compte, avec ou sans station ; un compte Conseiller pour le technicien de l’OP.</p>
+          <p><b>Option RIMpro :</b> 200 € HT par station de l’OP (modèles maladies). Pas proposée sur les stations personnelles.</p>
+          <p><b>Dans SAM :</b> formule <i>Complète</i>. L’OP transmet ses surfaces et la liste des adhérents qui veulent un compte. Rattacher les comptes au groupe de l’OP (Comptes → Groupes).</p>
+        </article>
+
+        <article class="adm-fo-card">
+          <h3>Station personnelle (hors OP)</h3>
+          <p class="adm-fo-prix">50 € HT <span>par station + coût de l’API du fournisseur</span></p>
+          <p><b>Pour qui :</b> un producteur propriétaire de sa station (Comsag, Weenat…), adhérent d’une OP ou non.</p>
+          <p><b>Conditions :</b> chaque emplacement doit comporter une station météo (température, humidité, pluie). Les capteurs de sol ou d’humectation installés sur la même parcelle sont inclus. Un capteur seul, sans station météo sur la même parcelle, est refusé.</p>
+          <p><b>Ce qui est inclus :</b> accès complet et un compte producteur. Un adhérent d’OP garde son accès via l’OP : il ne paie que ses stations.</p>
+          <p><b>Dans SAM :</b> formule <i>Complète</i>. Ne pas annoncer le montant de l’API tant que le producteur ne le demande pas.</p>
+        </article>
+
+        <article class="adm-fo-card">
+          <h3>Producteur sans station (hors OP)</h3>
+          <p class="adm-fo-prix">20 € HT <span>par hectare, minimum 150 €</span></p>
+          <p><b>Complète :</b> données des stations du réseau, cartographie, alertes gel, prévisions et tous les Outils SAM. Seule formule qui donne accès aux données météo : toujours plus chère à l’hectare que les OP, qui financent les stations.</p>
+          <p><b>Outils seuls : 80 € HT.</b> Indicateurs, programmation et bilan irrigation, phénologie, tavelure, piégeage, sans les données des stations.</p>
+          <p><b>Dans SAM :</b> formule <i>Complète</i> ou <i>Outils SAM</i>. La formule <i>Météo</i> seule n’est plus vendue ; elle reste affichée « ancienne formule » sur les comptes qui l’ont déjà.</p>
+        </article>
+
+        <article class="adm-fo-card">
+          <h3>Structure professionnelle</h3>
+          <p class="adm-fo-prix">300 € HT <span>le premier compte, + 100 € par compte</span></p>
+          <p><b>Pour qui :</b> bureau d’études, distributeur, conseiller privé : une structure sans hectares qui utilise les données pour son activité.</p>
+          <p><b>Ce qui est inclus :</b> accès complet, avec clause de non-revente des données. Au-delà de 5 comptes : sur devis.</p>
+          <p><b>Dans SAM :</b> formule <i>Complète</i>, comptes rattachés à un groupe au nom de la structure.</p>
+        </article>
+
+        <article class="adm-fo-card">
+          <h3>Compte partenaire</h3>
+          <p class="adm-fo-prix">Gratuit</p>
+          <p><b>Pour qui :</b> un conseiller rattaché à une OP abonnée (CETA du Vidourle pour la SICA de Mauguio) ou une structure qui mène des expérimentations avec SudExpé (BRL).</p>
+          <p><b>Règle :</b> accordé au cas par cas, retiré si le partenariat s’arrête. Une société sans lien avec SudExpé ou une OP prend la formule Structure professionnelle.</p>
+          <p><b>Dans SAM :</b> rôle <i>Conseiller</i> si la personne suit plusieurs producteurs (groupes de stations), sinon compte normal en formule <i>Complète</i>.</p>
+        </article>
+
+        <article class="adm-fo-card">
+          <h3>Découverte</h3>
+          <p class="adm-fo-prix">Gratuit <span>1 mois, une fois par exploitation</span></p>
+          <p><b>Pour qui :</b> un producteur qui veut essayer SAM avant de s’abonner.</p>
+          <p><b>Dans SAM :</b> formule <i>Complète</i> avec une date de fin (bouton « Découverte » de la fiche utilisateur : un mois à partir d’aujourd’hui). Passé cette date, le compte ne voit plus que son profil et l’aide, jusqu’à prolongation.</p>
+        </article>
+      </div>
+
+      <div class="adm-fo-bloc">
+        <h3>Ristourne aux propriétaires de stations <span class="adm-badge">Interne, non affichée</span></h3>
+        <p>50 % des recettes des abonnés sans station (producteurs hors OP sans station, structures professionnelles) sont reversés l’année suivante aux propriétaires de stations, en avoir sur leur facture, répartis par station (stations d’OP et stations personnelles).</p>
+        <ul>
+          <li>Plafond : la ristourne ne dépasse pas 30 % de la cotisation annuelle du bénéficiaire.</li>
+          <li>Les comptes partenaires et Découverte ne comptent pas.</li>
+          <li>Exemple 2027 : 3 abonnés sans station pour environ 900 € → 450 € reversés, soit environ 14 € par station sur 32 stations.</li>
+          <li>Le message pour les OP : « vous partagez vos données, plus le réseau s’ouvre, moins vous payez ».</li>
+        </ul>
+      </div>
+
+      <div class="adm-fo-bloc">
+        <h3>Ce que voit chaque formule dans SAM</h3>
+        <table class="adm-table">
+          <thead><tr><th>Formule réglée dans la fiche</th><th>Données des stations, carte, alertes gel</th><th>Prévisions et Outils SAM</th></tr></thead>
+          <tbody>
+            <tr><td data-label="Formule">Complète</td><td data-label="Données">Oui</td><td data-label="Outils">Oui</td></tr>
+            <tr><td data-label="Formule">Outils SAM</td><td data-label="Données">Non</td><td data-label="Outils">Oui</td></tr>
+            <tr><td data-label="Formule">Météo (ancienne formule)</td><td data-label="Données">Oui, sans prévisions ni alerte gel du soir</td><td data-label="Outils">Non</td></tr>
+            <tr><td data-label="Formule">Date de fin dépassée</td><td data-label="Données">Non</td><td data-label="Outils">Non (profil et aide seulement)</td></tr>
+          </tbody>
+        </table>
+        <p class="adm-hint">Les rôles Admin, Full admin et Conseiller ont toujours la formule Complète. Le contrôle se fait dans la base : un compte ne lit jamais ce que sa formule n’inclut pas, même hors du site.</p>
+      </div>
+
+      <div class="adm-fo-bloc">
+        <h3>Règles à rappeler</h3>
+        <ul>
+          <li><b>Pas de double facturation :</b> un adhérent d’OP a l’accès complet via les 15 €/ha de son OP ; s’il a des stations personnelles, il ne paie que ces stations.</li>
+          <li><b>Surfaces :</b> un adhérent déclare toute son exploitation à son OP, qui nous transmet la surface totale.</li>
+          <li><b>Comsag :</b> l’abonnement de 90 € par station est facturé par Comsag au propriétaire ; SudExpé n’y touche pas.</li>
+          <li><b>Partage :</b> les données météo d’une station sont partagées avec tout le réseau ; les données d’irrigation restent réservées à leur propriétaire, qui peut les ouvrir à qui il veut (Stations → Réglages de la station).</li>
+          <li><b>Paiement :</b> facture annuelle, payée d’avance.</li>
+        </ul>
+      </div>
+    </section>
 
     <!-- Capteurs ----------------------------------------------------------- -->
     <section class="adm-panel" data-panel="capteurs" role="tabpanel">
