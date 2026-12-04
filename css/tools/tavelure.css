@@ -359,3 +359,15 @@
 .tool-tavelure .tav-contam-badge.is-aucune { background: #eef0f3; color: #4b5058; }
 .tool-tavelure .tav-contam-encours { display: inline-block; width: fit-content; margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: #e0ecff; color: #1d3f8a; font-size: .74rem; font-weight: 700; }
 .tool-tavelure .tav-contam-attente { color: var(--muted, #5f6670); font-size: .9rem; }
+
+.tool-tavelure .tav-contam-legende { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 8px; font-size: .82rem; color: var(--muted, #5f6670); }
+.tool-tavelure .tav-contam-legende span { display: inline-flex; align-items: center; gap: 6px; }
+.tool-tavelure .tav-contam-legende i { width: 14px; height: 12px; border-radius: 3px; display: inline-block; }
+.tool-tavelure .tav-contam-legende i.is-grave { background: rgba(200, 30, 36, .45); border-top: 3px solid #a8141f; }
+.tool-tavelure .tav-contam-legende i.is-moyenne { background: rgba(230, 126, 0, .4); border-top: 3px solid #a86d00; }
+.tool-tavelure .tav-contam-legende i.is-legere { background: rgba(240, 200, 0, .45); border-top: 3px solid #8a7000; }
+.tool-tavelure .tav-contam-legende i.is-aucune { background: rgba(120, 128, 140, .25); border-top: 3px solid #6b7280; }
+.tool-tavelure .tav-contam-legende i.is-pluie { background: #3b8ad9; }
+.tool-tavelure .tav-contam-chart { height: 300px; position: relative; }
+.tool-tavelure .tav-contam-resume { margin: 10px 0 0; font-size: .88rem; color: #2b3038; }
+@media (max-width: 600px) { .tool-tavelure .tav-contam-chart { height: 240px; } }

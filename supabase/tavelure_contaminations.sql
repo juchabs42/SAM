@@ -81,19 +81,44 @@ end $$;
 revoke all on function sam_private.mills_seuils(real) from public, anon, authenticated;
 revoke all on function sam_private.tavelure_episodes(text, timestamptz, timestamptz) from public, anon, authenticated;
 
--- Pour le site : comptes qui voient les Outils SAM (outil Tavelure) ou administrateurs
-create or replace function public.sam_tavelure_contaminations(p_station text, p_debut date, p_fin date)
-returns table (debut timestamptz, fin timestamptz, heures_humides int, pluie real, t_moy real,
-               gravite text, taches_vers date, en_cours boolean)
-language sql stable security definer set search_path = ''
+-- Pour le site : saison du biofix (stade 7 des périthèces) à la fin du suivi (ou aujourd'hui).
+-- Hors saison ou sans biofix, aucune contamination n'est calculée.
+drop function if exists public.sam_tavelure_contaminations(text, date, date);
+create or replace function public.sam_tavelure_saison(p_station text)
+returns jsonb
+language plpgsql stable security definer set search_path = ''
 as $$
-  select e.* from sam_private.tavelure_episodes(p_station,
-      (p_debut::timestamp at time zone 'Europe/Paris'), ((p_fin + 1)::timestamp at time zone 'Europe/Paris')) e
-  where auth.uid() is not null and (public.sam_voit_outils() or public.is_sam_admin())
-    and exists (select 1 from public.stations s where s.id = p_station and s.installee);
-$$;
-revoke all on function public.sam_tavelure_contaminations(text, date, date) from public, anon;
-grant execute on function public.sam_tavelure_contaminations(text, date, date) to authenticated;
+declare
+  v_j0 date; v_fin date; v_aujourdhui date := (now() at time zone 'Europe/Paris')::date;
+  v_debut_ts timestamptz; v_fin_ts timestamptz;
+begin
+  if auth.uid() is null or not (public.sam_voit_outils() or public.is_sam_admin()) then
+    raise exception 'Accès refusé' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.stations s where s.id = p_station and s.installee) then
+    raise exception 'Station inconnue';
+  end if;
+  select p.date_obs into v_j0 from public.tavelure_peritheces p where p.stade = 7;
+  if v_j0 is null then return jsonb_build_object('biofix', null); end if;
+  select case when t.suivi_termine and t.date_fin is not null then least(t.date_fin, v_aujourdhui) else v_aujourdhui end
+    into v_fin from public.tavelure_parametres t where t.id = 1;
+  v_fin := coalesce(v_fin, v_aujourdhui);
+  if v_fin < v_j0 then v_fin := v_j0; end if;
+  v_debut_ts := v_j0::timestamp at time zone 'Europe/Paris';
+  v_fin_ts := (v_fin + 1)::timestamp at time zone 'Europe/Paris';
+  return jsonb_build_object(
+    'biofix', v_j0,
+    'fin', v_fin,
+    'episodes', coalesce((select jsonb_agg(to_jsonb(e) order by e.debut)
+                          from sam_private.tavelure_episodes(p_station, v_debut_ts, v_fin_ts) e
+                          where e.debut >= v_debut_ts), '[]'::jsonb),
+    'pluie', coalesce((select jsonb_agg(jsonb_build_object('jour', j.jour, 'mm', j.mm) order by j.jour)
+                       from (select (h.heure at time zone 'Europe/Paris')::date jour, round(sum(h.pluie)::numeric, 1) mm
+                             from sam_private.humectation_horaire(p_station, v_debut_ts, v_fin_ts) h group by 1) j), '[]'::jsonb)
+  );
+end $$;
+revoke all on function public.sam_tavelure_saison(text) from public, anon;
+grant execute on function public.sam_tavelure_saison(text) to authenticated;
 
 -- Stations proposées dans l'outil (nom seulement, sans les mesures)
 create or replace function public.sam_tavelure_stations()

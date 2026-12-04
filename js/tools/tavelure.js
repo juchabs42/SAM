@@ -19,14 +19,20 @@ const TEMPLATE = `
 
   <section class="panel" id="contamPanel">
     <div class="panel-header">
-      <div><p class="panel-kicker">Contaminations</p><h3>Contaminations calculées d’après les mesures</h3></div>
+      <div><p class="panel-kicker">Contaminations</p><h3>Contaminations calculées depuis le biofix</h3></div>
     </div>
     <div class="tav-contam-filtres">
-      <label>Station<select id="contamStation" class="sam-select"></select></label>
-      <label>Période<select id="contamPeriode" class="sam-select"></select></label>
+      <label>Station<select id="contamStation"></select></label>
     </div>
-    <p class="tav-contam-note">Après chaque pluie, SAM calcule à partir des mesures de la station si les conditions d’une contamination ont été réunies : durée d’humectation et température (table de Mills révisée, MacHardy et Gadoury 1989, Stensvand et al. 1997). L’humectation est estimée heure par heure (humidité de l’air ≥ 90 % ou pluie). À comparer avec les prévisions RIMpro.</p>
-    <div id="contamListe" class="tav-contam-liste"></div>
+    <p class="tav-contam-note" id="contamNote"></p>
+    <div id="contamVide" class="empty-state hidden"></div>
+    <div id="contamGraphe" class="hidden">
+      <div class="tav-contam-legende" aria-hidden="true">
+        <span><i class="is-grave"></i>Grave</span><span><i class="is-moyenne"></i>Moyenne</span><span><i class="is-legere"></i>Légère</span><span><i class="is-aucune"></i>Humide, sans contamination</span><span><i class="is-pluie"></i>Pluie (mm/jour)</span>
+      </div>
+      <div class="chart-wrap tav-contam-chart"><canvas id="contamChart" aria-label="Pluie par jour et périodes de contamination tavelure depuis le biofix"></canvas></div>
+      <p class="tav-contam-resume" id="contamResume"></p>
+    </div>
   </section>
 
   <section class="panel">
@@ -221,46 +227,122 @@ export async function mount(root, ctx) {
   // Contaminations calculées (supabase/tavelure_contaminations.sql)
   // ---------------------------------------------------------------------------
   const GRAVITE = {
-    grave: { label: 'Grave', cls: 'is-grave' },
-    moyenne: { label: 'Moyenne', cls: 'is-moyenne' },
-    legere: { label: 'Légère', cls: 'is-legere' },
-    aucune: { label: 'Pas de contamination', cls: 'is-aucune' }
+    grave: { label: 'Grave', fond: 'rgba(200, 30, 36, .28)', trait: '#a8141f' },
+    moyenne: { label: 'Moyenne', fond: 'rgba(230, 126, 0, .26)', trait: '#a86d00' },
+    legere: { label: 'Légère', fond: 'rgba(240, 200, 0, .30)', trait: '#8a7000' },
+    aucune: { label: 'Pas de contamination', fond: 'rgba(120, 128, 140, .16)', trait: '#6b7280' }
   };
-  const quand = iso => new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(':00', ' h');
-  function periodesContam() {
-    const today = todayISO();
-    const y = Number(today.slice(0, 4));
-    const saison = an => ({ id: `s${an}`, label: `Saison ${an} (1er février – 30 juin)`, start: `${an}-02-01`, end: `${an}-06-30` });
-    const list = [{ id: 'j30', label: '30 derniers jours', start: addDaysISO(today, -30), end: today }];
-    if (today >= `${y}-02-01`) list.push(saison(y));
-    list.push(saison(y - 1));
-    return list;
+  let contamChart = null;
+  const jourMs = iso => new Date(`${iso}T00:00:00`).getTime();
+  const quand = iso => new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(':00', ' h');
+  const nombre = v => String(v).replace('.', ',');
+
+  // Bandes de couleur : une par période humide, de son début à sa fin
+  const bandesPlugin = {
+    id: 'tavBandes',
+    beforeDatasetsDraw(c, _args, opts) {
+      const { ctx: g, chartArea: a, scales: { x } } = c;
+      (opts.episodes || []).forEach(e => {
+        const x1 = Math.max(a.left, x.getPixelForValue(new Date(e.debut).getTime()));
+        const x2 = Math.min(a.right, x.getPixelForValue(new Date(e.fin).getTime()));
+        if (x2 <= x1) return;
+        const col = GRAVITE[e.gravite] || GRAVITE.aucune;
+        g.save();
+        g.fillStyle = col.fond;
+        g.fillRect(x1, a.top, Math.max(2, x2 - x1), a.bottom - a.top);
+        g.fillStyle = col.trait;
+        g.fillRect(x1, a.top, Math.max(2, x2 - x1), 4);
+        g.restore();
+      });
+    }
+  };
+
+  function dessinerContam(res) {
+    contamChart?.destroy();
+    contamChart = null;
+    const episodes = res.episodes || [];
+    const debut = jourMs(res.biofix);
+    const fin = jourMs(res.fin) + 86400000;
+    const pluie = (res.pluie || []).map(p => ({ x: jourMs(p.jour) + 43200000, y: Number(p.mm) }));
+    const ymax = Math.ceil(Math.max(5, ...pluie.map(p => p.y)) * 1.15 / 5) * 5;
+    const marqueurs = episodes.filter(e => e.gravite !== 'aucune').map(e => ({ x: (new Date(e.debut).getTime() + new Date(e.fin).getTime()) / 2, y: ymax * 0.93, e }));
+    const tous = episodes.map(e => ({ x: (new Date(e.debut).getTime() + new Date(e.fin).getTime()) / 2, y: ymax * 0.93, e }));
+    const jours = Math.round((fin - debut) / 86400000);
+    const pas = jours > 120 ? 14 : jours > 50 ? 7 : jours > 20 ? 3 : 1;
+    contamChart = new window.Chart(byId('contamChart'), {
+      data: {
+        datasets: [
+          { type: 'bar', label: 'Pluie (mm)', data: pluie, backgroundColor: COLORS.rain, borderRadius: 2, barThickness: 'flex', maxBarThickness: 10, order: 2 },
+          { type: 'scatter', label: 'Contamination', data: tous, pointRadius: tous.map(t => (t.e.gravite === 'aucune' ? 3 : 7)), pointHoverRadius: 9, pointStyle: 'triangle', rotation: 180,
+            backgroundColor: tous.map(t => (GRAVITE[t.e.gravite] || GRAVITE.aucune).trait), borderColor: '#fff', borderWidth: 1, order: 1 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        interaction: { mode: 'nearest', intersect: false, axis: 'x' },
+        plugins: {
+          legend: { display: false },
+          tavBandes: { episodes },
+          tooltip: {
+            filter: item => item.datasetIndex === 1 || item.parsed.y > 0,
+            callbacks: {
+              title: items => {
+                const it = items[0];
+                if (it.datasetIndex === 1) return `${quand(it.raw.e.debut)} → ${quand(it.raw.e.fin)}`;
+                return new Date(it.raw.x).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+              },
+              label: it => {
+                if (it.datasetIndex === 0) return `Pluie : ${nombre(it.raw.y)} mm`;
+                const e = it.raw.e;
+                return [
+                  `Contamination : ${(GRAVITE[e.gravite] || GRAVITE.aucune).label}${e.en_cours ? ' (période en cours)' : ''}`,
+                  `Humectation : ${e.heures_humides} h à ${e.t_moy === null ? '—' : `${nombre(e.t_moy)} °C`}`,
+                  `Pluie de la période : ${nombre(e.pluie)} mm`,
+                  ...(e.taches_vers ? [`Taches attendues vers le ${formatDate(e.taches_vers)}`] : [])
+                ];
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            type: 'linear', min: debut, max: fin, grid: { color: '#eef0f3' },
+            afterBuildTicks: axis => {
+              const ticks = [];
+              for (let t = debut; t <= fin; t += pas * 86400000) ticks.push({ value: t });
+              axis.ticks = ticks;
+            },
+            ticks: { color: '#4b5058', maxRotation: 0, autoSkip: true, callback: v => { const d = new Date(v); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`; } }
+          },
+          y: { min: 0, max: ymax, grid: { color: '#eef0f3' }, ticks: { color: '#4b5058' }, title: { display: true, text: 'pluie (mm/jour)', color: '#4b5058' } }
+        }
+      },
+      plugins: [bandesPlugin]
+    });
+    const n = g => episodes.filter(e => e.gravite === g).length;
+    const derniere = [...episodes].reverse().find(e => e.gravite !== 'aucune');
+    byId('contamResume').textContent = episodes.length
+      ? `Depuis le biofix : ${n('grave')} grave${n('grave') > 1 ? 's' : ''}, ${n('moyenne')} moyenne${n('moyenne') > 1 ? 's' : ''}, ${n('legere')} légère${n('legere') > 1 ? 's' : ''}.${derniere ? ` Dernière : ${(GRAVITE[derniere.gravite]).label.toLowerCase()}, le ${quand(derniere.debut)}${derniere.en_cours ? ' (en cours)' : ''}.` : ''} Touchez un triangle pour le détail.`
+      : 'Aucune période humide avec pluie depuis le biofix.';
   }
+
   async function chargerContam() {
-    const box = byId('contamListe');
     const station = byId('contamStation').value;
-    const per = periodesContam().find(p => p.id === byId('contamPeriode').value) || periodesContam()[0];
-    if (!station) { box.innerHTML = '<p class="empty-state">Aucune station disponible.</p>'; return; }
-    box.innerHTML = '<p class="tav-contam-attente">Calcul en cours…</p>';
-    const { data, error } = await supabaseClient.rpc('sam_tavelure_contaminations', { p_station: station, p_debut: per.start, p_fin: per.end > todayISO() ? todayISO() : per.end });
+    const vide = msg => { byId('contamGraphe').classList.add('hidden'); byId('contamVide').textContent = msg; byId('contamVide').classList.remove('hidden'); contamChart?.destroy(); contamChart = null; };
+    if (!station) return vide('Aucune station disponible.');
+    const { data, error } = await supabaseClient.rpc('sam_tavelure_saison', { p_station: station });
     if (ctx.scope.disposed) return;
-    if (error) { box.innerHTML = `<p class="empty-state">Calcul indisponible : ${escapeHtml(error.message)}</p>`; return; }
-    const rows = [...(data || [])].reverse();
-    if (!rows.length) { box.innerHTML = '<p class="empty-state">Aucune période humide avec pluie sur cette période.</p>'; return; }
-    box.innerHTML = `<table class="tav-contam-table mobile-card-table">
-      <thead><tr><th>Période humide</th><th>Humectation</th><th>Pluie</th><th>T moy.</th><th>Contamination</th><th>Taches vers</th></tr></thead>
-      <tbody>${rows.map(r => {
-        const g = GRAVITE[r.gravite] || GRAVITE.aucune;
-        return `<tr class="${g.cls}">
-          <td data-label="Période">${quand(r.debut)} → ${quand(r.fin)}${r.en_cours ? ' <span class="tav-contam-encours">en cours</span>' : ''}</td>
-          <td data-label="Humectation">${r.heures_humides} h</td>
-          <td data-label="Pluie">${String(r.pluie).replace('.', ',')} mm</td>
-          <td data-label="T moy.">${r.t_moy === null ? '—' : `${String(r.t_moy).replace('.', ',')} °C`}</td>
-          <td data-label="Contamination"><span class="tav-contam-badge ${g.cls}">${g.label}</span></td>
-          <td data-label="Taches vers">${r.taches_vers ? formatDate(r.taches_vers) : '—'}</td>
-        </tr>`;
-      }).join('')}</tbody></table>`;
+    if (error) return vide(`Calcul indisponible : ${error.message}`);
+    if (!data?.biofix) {
+      byId('contamNote').textContent = '';
+      return vide('Le calcul démarrera au biofix : renseignez la date du stade 7 des périthèces (spores prêtes à être projetées) dans le tableau des stades ci-dessous.');
+    }
+    byId('contamNote').textContent = `Du biofix (stade 7 le ${formatDate(data.biofix)}) au ${formatDate(data.fin)}. Après chaque pluie, SAM calcule d’après les mesures de la station si les conditions d’une contamination ont été réunies : durée d’humectation (humidité de l’air ≥ 90 % ou pluie) et température, selon la table de Mills révisée (MacHardy et Gadoury 1989, Stensvand et al. 1997). À comparer avec RIMpro.`;
+    byId('contamVide').classList.add('hidden');
+    byId('contamGraphe').classList.remove('hidden');
+    dessinerContam(data);
   }
+
   async function initContam() {
     const sel = byId('contamStation');
     const { data, error } = await supabaseClient.rpc('sam_tavelure_stations');
@@ -269,14 +351,11 @@ export async function mount(root, ctx) {
     const garde = storage.get('tavelure.contamStation', null);
     sel.innerHTML = data.map(st => `<option value="${escapeHtml(st.id)}">${escapeHtml(st.nom)}</option>`).join('');
     sel.value = data.some(st => st.id === garde) ? garde : data[0].id;
-    byId('contamPeriode').innerHTML = periodesContam().map(p => `<option value="${p.id}">${p.label}</option>`).join('');
-    const today = todayISO();
-    byId('contamPeriode').value = today.slice(5) >= '02-01' && today.slice(5) <= '06-30' ? `s${today.slice(0, 4)}` : 'j30';
     sel.addEventListener('change', () => { storage.set('tavelure.contamStation', sel.value); chargerContam(); });
-    byId('contamPeriode').addEventListener('change', chargerContam);
     chargerContam();
   }
   initContam();
+  ctx.scope.add?.(() => contamChart?.destroy());
 
   // Période choisie juste au-dessus du graphique des projections.
   ctx.filters({ location: false, period: true, mountIn: byId('tavFilters') });
@@ -380,6 +459,7 @@ export async function mount(root, ctx) {
     await loadStages();
     ctx.period.refresh();
     refreshDataViews();
+    chargerContam();
   }
 
   async function loadRecords() {
@@ -433,6 +513,7 @@ export async function mount(root, ctx) {
       return;
     }
     message.textContent = 'État du suivi enregistré.';
+    chargerContam();
     await loadSettings();
   }
 
