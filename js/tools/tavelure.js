@@ -1,7 +1,7 @@
 // SAM Tavelure — périthèces, projections de spores (capteur Marchi) et pluie associée.
 // Lecture par tous les comptes ; saisie réservée aux administrateurs SAM (équipe SudExpé).
 import { presets } from '../core/period.js';
-import { todayISO, addDaysISO } from '../core/util.js';
+import { todayISO, addDaysISO, storage } from '../core/util.js';
 import { enableChartZoom } from '../core/charts.js';
 
 const DEFAULT_SCALE = { moyen: 500, fort: 2000 };
@@ -16,6 +16,18 @@ const TEMPLATE = `
   </section>
 
   <div id="databaseWarning" class="warning-box hidden"></div>
+
+  <section class="panel" id="contamPanel">
+    <div class="panel-header">
+      <div><p class="panel-kicker">Contaminations</p><h3>Contaminations calculées d’après les mesures</h3></div>
+    </div>
+    <div class="tav-contam-filtres">
+      <label>Station<select id="contamStation" class="sam-select"></select></label>
+      <label>Période<select id="contamPeriode" class="sam-select"></select></label>
+    </div>
+    <p class="tav-contam-note">Après chaque pluie, SAM calcule à partir des mesures de la station si les conditions d’une contamination ont été réunies : durée d’humectation et température (table de Mills révisée, MacHardy et Gadoury 1989, Stensvand et al. 1997). L’humectation est estimée heure par heure (humidité de l’air ≥ 90 % ou pluie). À comparer avec les prévisions RIMpro.</p>
+    <div id="contamListe" class="tav-contam-liste"></div>
+  </section>
 
   <section class="panel">
     <div class="panel-header">
@@ -204,6 +216,67 @@ export async function mount(root, ctx) {
   let showAllHistory = false;
 
   const getJ0 = () => stageDates.get(7) || null;
+
+  // ---------------------------------------------------------------------------
+  // Contaminations calculées (supabase/tavelure_contaminations.sql)
+  // ---------------------------------------------------------------------------
+  const GRAVITE = {
+    grave: { label: 'Grave', cls: 'is-grave' },
+    moyenne: { label: 'Moyenne', cls: 'is-moyenne' },
+    legere: { label: 'Légère', cls: 'is-legere' },
+    aucune: { label: 'Pas de contamination', cls: 'is-aucune' }
+  };
+  const quand = iso => new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(':00', ' h');
+  function periodesContam() {
+    const today = todayISO();
+    const y = Number(today.slice(0, 4));
+    const saison = an => ({ id: `s${an}`, label: `Saison ${an} (1er février – 30 juin)`, start: `${an}-02-01`, end: `${an}-06-30` });
+    const list = [{ id: 'j30', label: '30 derniers jours', start: addDaysISO(today, -30), end: today }];
+    if (today >= `${y}-02-01`) list.push(saison(y));
+    list.push(saison(y - 1));
+    return list;
+  }
+  async function chargerContam() {
+    const box = byId('contamListe');
+    const station = byId('contamStation').value;
+    const per = periodesContam().find(p => p.id === byId('contamPeriode').value) || periodesContam()[0];
+    if (!station) { box.innerHTML = '<p class="empty-state">Aucune station disponible.</p>'; return; }
+    box.innerHTML = '<p class="tav-contam-attente">Calcul en cours…</p>';
+    const { data, error } = await supabaseClient.rpc('sam_tavelure_contaminations', { p_station: station, p_debut: per.start, p_fin: per.end > todayISO() ? todayISO() : per.end });
+    if (ctx.scope.disposed) return;
+    if (error) { box.innerHTML = `<p class="empty-state">Calcul indisponible : ${escapeHtml(error.message)}</p>`; return; }
+    const rows = [...(data || [])].reverse();
+    if (!rows.length) { box.innerHTML = '<p class="empty-state">Aucune période humide avec pluie sur cette période.</p>'; return; }
+    box.innerHTML = `<table class="tav-contam-table mobile-card-table">
+      <thead><tr><th>Période humide</th><th>Humectation</th><th>Pluie</th><th>T moy.</th><th>Contamination</th><th>Taches vers</th></tr></thead>
+      <tbody>${rows.map(r => {
+        const g = GRAVITE[r.gravite] || GRAVITE.aucune;
+        return `<tr class="${g.cls}">
+          <td data-label="Période">${quand(r.debut)} → ${quand(r.fin)}${r.en_cours ? ' <span class="tav-contam-encours">en cours</span>' : ''}</td>
+          <td data-label="Humectation">${r.heures_humides} h</td>
+          <td data-label="Pluie">${String(r.pluie).replace('.', ',')} mm</td>
+          <td data-label="T moy.">${r.t_moy === null ? '—' : `${String(r.t_moy).replace('.', ',')} °C`}</td>
+          <td data-label="Contamination"><span class="tav-contam-badge ${g.cls}">${g.label}</span></td>
+          <td data-label="Taches vers">${r.taches_vers ? formatDate(r.taches_vers) : '—'}</td>
+        </tr>`;
+      }).join('')}</tbody></table>`;
+  }
+  async function initContam() {
+    const sel = byId('contamStation');
+    const { data, error } = await supabaseClient.rpc('sam_tavelure_stations');
+    if (ctx.scope.disposed) return;
+    if (error || !data?.length) { byId('contamPanel').classList.add('hidden'); return; }
+    const garde = storage.get('tavelure.contamStation', null);
+    sel.innerHTML = data.map(st => `<option value="${escapeHtml(st.id)}">${escapeHtml(st.nom)}</option>`).join('');
+    sel.value = data.some(st => st.id === garde) ? garde : data[0].id;
+    byId('contamPeriode').innerHTML = periodesContam().map(p => `<option value="${p.id}">${p.label}</option>`).join('');
+    const today = todayISO();
+    byId('contamPeriode').value = today.slice(5) >= '02-01' && today.slice(5) <= '06-30' ? `s${today.slice(0, 4)}` : 'j30';
+    sel.addEventListener('change', () => { storage.set('tavelure.contamStation', sel.value); chargerContam(); });
+    byId('contamPeriode').addEventListener('change', chargerContam);
+    chargerContam();
+  }
+  initContam();
 
   // Période choisie juste au-dessus du graphique des projections.
   ctx.filters({ location: false, period: true, mountIn: byId('tavFilters') });

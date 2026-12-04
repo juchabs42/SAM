@@ -342,3 +342,20 @@
   .tool-tavelure .tav-axes-note { display: block; margin: 0 0 6px; color: var(--sam-muted); font-size: .8rem; line-height: 1.35; }
   .tool-tavelure .tav-chart { margin-left: -8px; margin-right: -8px; }
 }
+
+/* Contaminations calculées */
+.tool-tavelure .tav-contam-filtres { display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 2px 0 10px; }
+.tool-tavelure .tav-contam-filtres label { display: grid; gap: 4px; font-size: .82rem; font-weight: 600; color: var(--muted, #5f6670); }
+.tool-tavelure .tav-contam-filtres select { min-width: 220px; padding: 8px 10px; border: 1px solid var(--line, #d8dce2); border-radius: 8px; background: #fff; font: inherit; color: inherit; }
+.tool-tavelure .tav-contam-note { margin: 0 0 12px; font-size: .86rem; line-height: 1.5; color: var(--muted, #5f6670); }
+.tool-tavelure .tav-contam-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.tool-tavelure .tav-contam-table th { text-align: left; font-size: .8rem; color: var(--muted, #5f6670); padding: 8px; border-bottom: 1px solid var(--line, #d8dce2); }
+.tool-tavelure .tav-contam-table td { padding: 9px 8px; border-bottom: 1px solid #eef0f3; }
+.tool-tavelure .tav-contam-table tr.is-aucune td { color: var(--muted, #5f6670); }
+.tool-tavelure .tav-contam-badge { display: inline-block; width: fit-content; justify-self: start; padding: 3px 10px; border-radius: 999px; font-size: .8rem; font-weight: 700; white-space: nowrap; }
+.tool-tavelure .tav-contam-badge.is-grave { background: #fde2e2; color: #8f1115; }
+.tool-tavelure .tav-contam-badge.is-moyenne { background: #fdecd2; color: #8a4a00; }
+.tool-tavelure .tav-contam-badge.is-legere { background: #fef6c7; color: #6b5300; }
+.tool-tavelure .tav-contam-badge.is-aucune { background: #eef0f3; color: #4b5058; }
+.tool-tavelure .tav-contam-encours { display: inline-block; width: fit-content; margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: #e0ecff; color: #1d3f8a; font-size: .74rem; font-weight: 700; }
+.tool-tavelure .tav-contam-attente { color: var(--muted, #5f6670); font-size: .9rem; }

@@ -544,7 +544,6 @@ export async function mount(root, ctx) {
     }
     // La pluviométrie n'est tracée que dans l'onglet Météo.
     if (shown('pluv')) specs.push(rainSpec('rain', base));
-    if (shown('hyg1')) specs.push(humectEstimeeSpec(base));
     const humect = sensorCodes().filter(FAMILIES.humect.test);
     if (humect.length) specs.push(familySpec('humect', 'humect', humect, base));
     return specs;
@@ -849,7 +848,6 @@ export async function mount(root, ctx) {
       shown('t1') && { head: 'T moy.', csv: 't_moy_C', html: d => temp(d.tmoy), value: d => round(d.tmoy, 2) },
       shown('hyg1') && { head: 'HR moy.', csv: 'hr_moy_pct', html: d => (d.hr === null ? '—' : `${formatNumber(d.hr, 0)} %`), value: d => round(d.hr) },
       shown('pluv') && { head: 'Pluviométrie', csv: 'pluviometrie_mm', html: d => (d.rain === null ? '—' : `${formatNumber(d.rain, 1)} mm`), value: d => (d.rain === null ? null : round(d.rain)) },
-      shown('hyg1') && { head: 'Humect. estimée', csv: 'humectation_estimee_h', html: d => (d.wet === null ? '—' : `${d.wet} h`), value: d => d.wet },
       hasHumect && { head: 'Humect. moy.', csv: 'humectation_moy_pct', html: d => ((d.others.hum ?? null) === null ? '—' : `${formatNumber(d.others.hum, 0)} %`), value: d => round(d.others.hum ?? null) }
     ].filter(Boolean);
   }
