@@ -31,8 +31,6 @@ const hourKeyFormat = new Intl.DateTimeFormat('fr-FR', { timeZone: TZ, hour: '2-
 // Formules d'abonnement des comptes « normal » (supabase/formules.sql)
 const FORMULES = {
   complete: { label: 'Complète', help: 'données des stations et les 6 Outils SAM (avec les prévisions)' },
-  // Plus proposée aux nouveaux comptes (03/12/2026) : visible seulement pour un compte qui l'a déjà
-  meteo: { label: 'Météo (ancienne formule)', help: 'données des stations, cartographie et alertes gel sur mesure, sans prévisions', retiree: true },
   outils: { label: 'Outils SAM', help: 'les 6 Outils SAM avec les prévisions, sans les données des stations' }
 };
 const FORMULE_CHOIX = (name, value) => `<div class="adm-formule-choix">${Object.entries(FORMULES).filter(([k, f]) => !f.retiree || k === value).map(([k, f]) => `<label class="adm-check"><input type="radio" name="${name}" value="${k}"${k === value ? ' checked' : ''}><span><strong>${f.label}</strong> : ${f.help}</span></label>`).join('')}</div>`;
@@ -130,15 +128,16 @@ const TEMPLATE = `
     <section class="adm-panel adm-formules" data-panel="formules" role="tabpanel">
       <div class="adm-fo-intro">
         <h2>Formules et tarifs SAM</h2>
-        <p>Référence interne pour répondre aux questions et régler les comptes. Tarifs annuels hors taxes, applicables à partir de 2027. La page Formules de l’écran de connexion n’en montre que la version courte : la ristourne et les comptes partenaires n’y figurent pas.</p>
+        <p>Référence interne pour répondre aux questions et régler les comptes. Tarifs annuels hors taxes, applicables à partir de 2027. La page Formules de l’écran de connexion n’en montre que la version courte : la ristourne n’y figure pas.</p>
       </div>
 
       <div class="adm-fo-grid">
         <article class="adm-fo-card">
           <h3>Organisation de producteurs ou coopérative</h3>
-          <p class="adm-fo-prix">15 € HT <span>par hectare déclaré par l’OP</span></p>
+          <p class="adm-fo-prix">15 € HT <span>par hectare déclaré par l’OP, minimum 150 € par station</span></p>
           <p><b>Pour qui :</b> les OP et coopératives qui possèdent des stations du réseau.</p>
           <p><b>Ce qui est inclus :</b> accès complet pour l’OP et pour chaque adhérent qui demande un compte, avec ou sans station ; un compte Conseiller pour le technicien de l’OP.</p>
+          <p><b>Minimum :</b> une petite structure qui déclare peu d’hectares pour plusieurs stations paie au moins 150 € HT par station (Origine 7 : 2 stations pour 8,74 ha → 300 € au lieu de 131 €). Les grandes OP ne sont pas concernées.</p>
           <p><b>Option RIMpro :</b> 200 € HT par station de l’OP (modèles maladies). Pas proposée sur les stations personnelles.</p>
           <p><b>Dans SAM :</b> formule <i>Complète</i>. L’OP transmet ses surfaces et la liste des adhérents qui veulent un compte. Rattacher les comptes au groupe de l’OP (Comptes → Groupes).</p>
         </article>
@@ -157,7 +156,7 @@ const TEMPLATE = `
           <p class="adm-fo-prix">20 € HT <span>par hectare, minimum 150 €</span></p>
           <p><b>Complète :</b> données des stations du réseau, cartographie, alertes gel, prévisions et tous les Outils SAM. Seule formule qui donne accès aux données météo : toujours plus chère à l’hectare que les OP, qui financent les stations.</p>
           <p><b>Outils seuls : 80 € HT.</b> Indicateurs, programmation et bilan irrigation, phénologie, tavelure, piégeage, sans les données des stations.</p>
-          <p><b>Dans SAM :</b> formule <i>Complète</i> ou <i>Outils SAM</i>. La formule <i>Météo</i> seule n’est plus vendue ; elle reste affichée « ancienne formule » sur les comptes qui l’ont déjà.</p>
+          <p><b>Dans SAM :</b> formule <i>Complète</i> ou <i>Outils SAM</i>.</p>
         </article>
 
         <article class="adm-fo-card">
@@ -166,14 +165,6 @@ const TEMPLATE = `
           <p><b>Pour qui :</b> bureau d’études, distributeur, conseiller privé : une structure sans hectares qui utilise les données pour son activité.</p>
           <p><b>Ce qui est inclus :</b> accès complet, avec clause de non-revente des données. Au-delà de 5 comptes : sur devis.</p>
           <p><b>Dans SAM :</b> formule <i>Complète</i>, comptes rattachés à un groupe au nom de la structure.</p>
-        </article>
-
-        <article class="adm-fo-card">
-          <h3>Compte partenaire</h3>
-          <p class="adm-fo-prix">Gratuit</p>
-          <p><b>Pour qui :</b> un conseiller rattaché à une OP abonnée (CETA du Vidourle pour la SICA de Mauguio) ou une structure qui mène des expérimentations avec SudExpé (BRL).</p>
-          <p><b>Règle :</b> accordé au cas par cas, retiré si le partenariat s’arrête. Une société sans lien avec SudExpé ou une OP prend la formule Structure professionnelle.</p>
-          <p><b>Dans SAM :</b> rôle <i>Conseiller</i> si la personne suit plusieurs producteurs (groupes de stations), sinon compte normal en formule <i>Complète</i>.</p>
         </article>
 
         <article class="adm-fo-card">
@@ -189,7 +180,7 @@ const TEMPLATE = `
         <p>50 % des recettes des abonnés sans station (producteurs hors OP sans station, structures professionnelles) sont reversés l’année suivante aux propriétaires de stations, en avoir sur leur facture, répartis par station (stations d’OP et stations personnelles).</p>
         <ul>
           <li>Plafond : la ristourne ne dépasse pas 30 % de la cotisation annuelle du bénéficiaire.</li>
-          <li>Les comptes partenaires et Découverte ne comptent pas.</li>
+          <li>Les comptes Découverte ne comptent pas.</li>
           <li>Exemple 2027 : 3 abonnés sans station pour environ 900 € → 450 € reversés, soit environ 14 € par station sur 32 stations.</li>
           <li>Le message pour les OP : « vous partagez vos données, plus le réseau s’ouvre, moins vous payez ».</li>
         </ul>
@@ -202,7 +193,6 @@ const TEMPLATE = `
           <tbody>
             <tr><td data-label="Formule">Complète</td><td data-label="Données">Oui</td><td data-label="Outils">Oui</td></tr>
             <tr><td data-label="Formule">Outils SAM</td><td data-label="Données">Non</td><td data-label="Outils">Oui</td></tr>
-            <tr><td data-label="Formule">Météo (ancienne formule)</td><td data-label="Données">Oui, sans prévisions ni alerte gel du soir</td><td data-label="Outils">Non</td></tr>
             <tr><td data-label="Formule">Date de fin dépassée</td><td data-label="Données">Non</td><td data-label="Outils">Non (profil et aide seulement)</td></tr>
           </tbody>
         </table>
