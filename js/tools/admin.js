@@ -177,7 +177,7 @@ const TEMPLATE = `
 
       <div class="adm-fo-bloc">
         <h3>Ristourne aux propriétaires de stations <span class="adm-badge">Interne, non affichée</span></h3>
-        <p>50 % des recettes des abonnés sans station (producteurs hors OP sans station, structures professionnelles) sont reversés l’année suivante aux propriétaires de stations, en avoir sur leur facture, répartis par station (stations d’OP et stations personnelles).</p>
+        <p>50 % des recettes des abonnés sans station (producteurs hors OP sans station, structures professionnelles) sont reversés la même année aux propriétaires de stations, déduits de leur facture de fin d’année, répartis par station (stations d’OP et stations personnelles).</p>
         <ul>
           <li>Plafond : la ristourne ne dépasse pas 30 % de la cotisation annuelle du bénéficiaire.</li>
           <li>Les comptes Découverte ne comptent pas.</li>
@@ -206,7 +206,7 @@ const TEMPLATE = `
           <li><b>Surfaces :</b> un adhérent déclare toute son exploitation à son OP, qui nous transmet la surface totale.</li>
           <li><b>Comsag :</b> l’abonnement de 90 € par station est facturé par Comsag au propriétaire ; SudExpé n’y touche pas.</li>
           <li><b>Partage :</b> les données météo d’une station sont partagées avec tout le réseau ; les données d’irrigation restent réservées à leur propriétaire, qui peut les ouvrir à qui il veut (Stations → Réglages de la station).</li>
-          <li><b>Paiement :</b> facture annuelle, payée d’avance.</li>
+          <li><b>Calendrier :</b> demande des surfaces en début d’année (mars-avril), facturation en fin d’année (novembre-décembre), ristourne déduite sur cette même facture.</li>
         </ul>
       </div>
     </section>
