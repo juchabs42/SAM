@@ -1073,7 +1073,9 @@ export async function mount(root, ctx) {
     $('staSummary').textContent = `${list.length} station${list.length > 1 ? 's' : ''} · ${parts.join(' · ')}`;
 
     // À surveiller : stations posées dont la transmission pose problème
-    const watch = list.filter(stationToWatch);
+    // Du silence le plus récent (en haut) au plus ancien ; jamais de mesure tout en bas
+    const quand = st => (st.derniere_mesure ? new Date(st.derniere_mesure).getTime() : -Infinity);
+    const watch = list.filter(stationToWatch).sort((a, b) => quand(b) - quand(a) || a.nom.localeCompare(b.nom, 'fr'));
     updateTabBadges();
     $('staAlerts').innerHTML = watch.length
       ? `<div class="adm-alert"><strong>À surveiller (${watch.length})</strong><ul>${watch.map(s => {
