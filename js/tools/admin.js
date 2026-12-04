@@ -273,8 +273,8 @@ const TEMPLATE = `
       <p class="adm-hint hidden" id="accFromRequest"></p>
       <label class="adm-field">Rôle
         <select id="accRole" class="adm-input">
-          <option value="normal">Normal : consultation (producteurs)</option>
-          <option value="conseiller">Conseiller : formule complète et groupes de stations (conseillers techniques d’OP)</option>
+          <option value="normal">Producteur : formule Complète ou Outils SAM</option>
+          <option value="conseiller">Conseiller : toujours en formule Complète (conseillers techniques)</option>
           <option value="admin">Admin : saisie Phénologie, Tavelure, Piégeage (collègues SudExpé)</option>
           <option value="full">Full admin : tout, y compris comptes et stations</option>
         </select>
@@ -481,8 +481,8 @@ export async function mount(root, ctx) {
 
   // Rôles : l'ancienne réponse de la fonction (champ « admin » seul) compte comme full admin.
   const ROLES = {
-    normal: { label: 'Normal', help: 'consultation seule, selon sa formule (producteurs).' },
-    conseiller: { label: 'Conseiller', help: 'consultation en formule complète, plus des groupes de stations pour comparer leurs courbes (conseillers techniques d’OP).' },
+    normal: { label: 'Producteur', help: 'consultation selon sa formule (Complète ou Outils SAM) ; groupes de stations en formule Complète.' },
+    conseiller: { label: 'Conseiller', help: 'comme un producteur, mais toujours en formule Complète (conseillers techniques).' },
     admin: { label: 'Admin', help: 'saisie dans Phénologie, Tavelure et Piégeage, rien de plus.' },
     full: { label: 'Full admin', help: 'accès complet : comptes, stations, capteurs, fiches stations et saisie.' }
   };
@@ -504,7 +504,7 @@ export async function mount(root, ctx) {
       .filter(a => !filtre || (filtre === 'aucun' ? !groupeDe(a) : groupeDe(a)?.id === filtre));
     const count = role => list.filter(a => roleOf(a) === role).length;
     const pending = list.filter(a => !a.confirmed).length;
-    $('accSummary').textContent = `${list.length} compte${list.length > 1 ? 's' : ''} · ${count('full')} full admin · ${count('admin')} admin · ${count('conseiller')} conseiller${count('conseiller') > 1 ? 's' : ''} · ${count('normal')} normal${pending ? ` · ${pending} invitation${pending > 1 ? 's' : ''} en attente` : ''}`;
+    $('accSummary').textContent = `${list.length} compte${list.length > 1 ? 's' : ''} · ${count('full')} full admin · ${count('admin')} admin · ${count('conseiller')} conseiller${count('conseiller') > 1 ? 's' : ''} · ${count('normal')} producteur${count('normal') > 1 ? 's' : ''}${pending ? ` · ${pending} invitation${pending > 1 ? 's' : ''} en attente` : ''}`;
     // Sans la mise à jour, Supabase ne donne que la dernière saisie du mot de passe
     const hint = $('accActiviteHint');
     hint.classList.toggle('hidden', state.activite === true);

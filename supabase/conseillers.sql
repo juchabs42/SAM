@@ -63,7 +63,9 @@ revoke all on function sam_private.formule_de(uuid) from public, anon, authentic
 -- 4. Groupes de stations (personnels)
 create or replace function public.sam_peut_grouper()
 returns boolean language sql stable security definer set search_path = ''
-as $$ select public.sam_role() in ('conseiller', 'admin', 'full'); $$;
+as $$ select public.sam_role() in ('conseiller', 'admin', 'full') or public.sam_voit_stations(); $$;
+-- 04/12/2026 : les producteurs (rôle « normal », affiché Producteur) en formule Complète
+-- ont aussi les groupes ; seule différence avec Conseiller : la formule Outils SAM possible.
 revoke all on function public.sam_peut_grouper() from public, anon;
 grant execute on function public.sam_peut_grouper() to authenticated;
 

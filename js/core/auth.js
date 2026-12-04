@@ -7,7 +7,7 @@ const emitter = createEmitter();
 export const auth = {
   client: null,
   user: null,
-  /** Rôle : 'normal' (lecture), 'conseiller' (lecture + groupes de stations), 'admin' (saisie Phéno, Tavelure, Piégeage), 'full' (tout). */
+  /** Rôle : 'normal' = Producteur (lecture selon sa formule, groupes si formule Complète), 'conseiller' (formule complète, groupes), 'admin' (saisie Phéno, Tavelure, Piégeage), 'full' (tout). */
   role: 'normal',
   /** admin ou full admin : saisie dans Phénologie, Tavelure, Piégeage. */
   isAdmin: false,
@@ -123,10 +123,11 @@ async function applySession(session) {
   auth.isAdmin = auth.role === 'admin' || auth.role === 'full';
   auth.isFullAdmin = auth.role === 'full';
   const complet = auth.isAdmin || auth.role === 'conseiller';
-  auth.peutGrouper = complet;
   auth.formule = complet ? 'complete' : formule.formule;
   auth.accesJusqu = complet ? null : formule.acces_jusqu || null;
   auth.voitStations = auth.formule === 'complete' || auth.formule === 'meteo';
+  // Groupes de stations : tout compte qui voit les données des stations (producteurs compris)
+  auth.peutGrouper = complet || auth.voitStations;
   auth.voitOutils = auth.formule === 'complete' || auth.formule === 'outils';
   auth.ready = true;
   if (previousId !== (auth.user?.id || null) || previousRole !== auth.role || previousFormule !== auth.formule) {
