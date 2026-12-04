@@ -128,16 +128,16 @@ const TEMPLATE = `
     <section class="adm-panel adm-formules" data-panel="formules" role="tabpanel">
       <div class="adm-fo-intro">
         <h2>Formules et tarifs SAM</h2>
-        <p>Référence interne pour répondre aux questions et régler les comptes. Tarifs annuels hors taxes, applicables à partir de 2027. La page Formules de l’écran de connexion n’en montre que la version courte : la ristourne n’y figure pas.</p>
+        <p>Référence interne pour répondre aux questions et régler les comptes. Tarifs annuels hors taxes, applicables à partir de 2027. Les minimums de facturation sont internes : ils ne sont pas annoncés, pour que personne ne se cale dessus. La page Formules de l’écran de connexion n’en montre que la version courte : la ristourne n’y figure pas.</p>
       </div>
 
       <div class="adm-fo-grid">
         <article class="adm-fo-card">
           <h3>Organisation de producteurs ou coopérative</h3>
-          <p class="adm-fo-prix">15 € HT <span>par hectare déclaré par l’OP, minimum 150 € par station</span></p>
+          <p class="adm-fo-prix">15 € HT <span>par hectare déclaré par l’OP</span></p>
           <p><b>Pour qui :</b> les OP et coopératives qui possèdent des stations du réseau.</p>
           <p><b>Ce qui est inclus :</b> accès complet pour l’OP et pour chaque adhérent qui demande un compte, avec ou sans station ; un compte Conseiller pour le technicien de l’OP.</p>
-          <p><b>Minimum :</b> une petite structure qui déclare peu d’hectares pour plusieurs stations paie au moins 150 € HT par station (Origine 7 : 2 stations pour 8,74 ha → 300 € au lieu de 131 €). Les grandes OP ne sont pas concernées.</p>
+          <p><b>Minimum <span class="adm-badge">Interne, à ne pas annoncer</span> :</b> une petite structure qui déclare peu d’hectares pour plusieurs stations paie au moins 150 € HT par station (Origine 7 : 2 stations pour 8,74 ha → 300 € au lieu de 131 €). Les grandes OP ne sont pas concernées.</p>
           <p><b>Option RIMpro :</b> 200 € HT par station de l’OP (modèles maladies). Pas proposée sur les stations personnelles.</p>
           <p><b>Dans SAM :</b> formule <i>Complète</i>. L’OP transmet ses surfaces et la liste des adhérents qui veulent un compte. Rattacher les comptes au groupe de l’OP (Comptes → Groupes).</p>
         </article>
@@ -153,8 +153,9 @@ const TEMPLATE = `
 
         <article class="adm-fo-card">
           <h3>Producteur sans station (hors OP)</h3>
-          <p class="adm-fo-prix">20 € HT <span>par hectare, minimum 150 €</span></p>
+          <p class="adm-fo-prix">20 € HT <span>par hectare</span></p>
           <p><b>Complète :</b> données des stations du réseau, cartographie, alertes gel, prévisions et tous les Outils SAM. Seule formule qui donne accès aux données météo : toujours plus chère à l’hectare que les OP, qui financent les stations.</p>
+          <p><b>Minimum <span class="adm-badge">Interne, à ne pas annoncer</span> :</b> 150 € HT pour la formule Complète, appliqué sur la facture si la surface est petite (moins de 7,5 ha).</p>
           <p><b>Outils seuls : 80 € HT.</b> Indicateurs, programmation et bilan irrigation, phénologie, tavelure, piégeage, sans les données des stations.</p>
           <p><b>Dans SAM :</b> formule <i>Complète</i> ou <i>Outils SAM</i>.</p>
         </article>
