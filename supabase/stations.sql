@@ -132,8 +132,12 @@ insert into public.station_capteurs (code, libelle, unite, ordre) values
   ('ts5', 'Tensiomètre 5 (60 cm)', 'cb', 24),
   ('decagon1', 'Humidité du sol 1', '%', 30),
   ('decagon2', 'Humidité du sol 2', '%', 31),
+  ('dend', 'Dendromètre', 'µm', 40),
+  ('cpt', 'Compteur d''eau', 'L', 50),
   ('bat', 'Batterie', 'V', 90)
-on conflict (code) do update set libelle = excluded.libelle, unite = excluded.unite, ordre = excluded.ordre;
+-- Dictionnaire Comsag mis à jour le 04/12/2026 (Régis Giudicelli). Les noms modifiés
+-- dans Administration > Capteurs ne sont pas écrasés si on relance ce fichier.
+on conflict (code) do nothing;
 
 -- Résumé journalier (jour civil, heure de Paris). Une fois acces_stations.sql exécuté,
 -- la vue est calculée sur les mesures filtrées : on ne la recrée pas ici.

@@ -23,7 +23,8 @@ const BASE_SENSORS = {
   t1: ['Température de l’air', '°C'], hyg1: ['Hygrométrie de l’air', '%'], pluv: ['Pluviométrie', 'mm'],
   hum: ['Humectation du feuillage', '%'], bat: ['Batterie', 'V'],
   ts1: ['Tensiomètre 1', 'cb'], ts2: ['Tensiomètre 2', 'cb'], ts3: ['Tensiomètre 3', 'cb'], ts4: ['Tensiomètre 4', 'cb'], ts5: ['Tensiomètre 5', 'cb'],
-  decagon1: ['Humidité du sol 1', '%'], decagon2: ['Humidité du sol 2', '%']
+  decagon1: ['Humidité du sol 1', '%'], decagon2: ['Humidité du sol 2', '%'],
+  dend: ['Dendromètre', 'µm'], cpt: ['Compteur d’eau', 'L']
 };
 // Familles de capteurs complémentaires (champ « autres » des mesures).
 const FAMILIES = {
