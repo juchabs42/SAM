@@ -10,11 +10,9 @@ const mobile = () => window.matchMedia('(max-width: 1100px)').matches;
 
 const OUTILS = [
   { id: 'indicateurs', title: 'Indicateurs agroclimatiques', text: 'Prévisions météo et indicateurs pour un lieu : pluie, températures, humidité, vent, évapotranspiration (ET0), déficit de pression de vapeur (DPV), indice de contrainte. Pour préparer la semaine.' },
-  { id: 'irrigation', title: 'Programmation irrigation', text: 'Une estimation des besoins en eau de la culture pour les jours à venir, d’après les prévisions météo.' },
-  { id: 'pilotage', title: 'Bilan irrigation', text: 'Le suivi de l’eau du sol de vos parcelles, jour après jour : la pluie et vos irrigations le remplissent, la culture le vide. Vos parcelles ne sont visibles que par vous.' },
-  { id: 'phenologie', title: 'Suivi phénologique', text: 'Les stades des vergers suivis par SudExpé, variété par variété, pour situer votre saison.' },
-  { id: 'tavelure', title: 'Tavelure', text: 'Le suivi des périthèces, de la maturité des ascospores et des projections de tavelure relevés par SudExpé.' },
-  { id: 'piegeage', title: 'Piégeage', text: 'Les captures de ravageurs relevées dans les pièges suivis par SudExpé.' }
+  { id: 'irrigation', title: 'Irrigation', text: 'Deux onglets : Programmation, une estimation des besoins en eau de la culture pour les jours à venir d’après les prévisions météo ; Bilan, le suivi de l’eau du sol de vos parcelles jour après jour (vos parcelles ne sont visibles que par vous).' },
+  { id: 'maladies', title: 'Modèles maladies', text: 'Les contaminations de tavelure calculées depuis le biofix avec la table de Mills, pour une station ou un lieu, avec les prévisions à 7 jours. D’autres modèles suivront.' },
+  { id: 'suivi', title: 'Suivi SudExpé', text: 'Les observations de l’équipe SudExpé : stades phénologiques des vergers, tavelure (périthèces, projections de spores et pluie) et captures des pièges.' }
 ];
 
 /** Étapes pour le compte connecté. */
@@ -37,10 +35,10 @@ function etapes() {
     );
   }
   if (outils) {
-    list.push({ route: 'indicateurs', target: '#sam-nav-outils', title: 'Les Outils SAM', text: `${OUTILS.length} outils d’aide à la décision. Ils s’ouvrent ici et se retrouvent ensuite dans les cartes en haut de la page. Voyons-les un par un.` });
+    list.push({ route: 'indicateurs', target: '#sam-nav-outils', title: 'Les Outils SAM', text: `Les outils d’aide à la décision, en ${OUTILS.length} rubriques. Ils s’ouvrent ici et se retrouvent ensuite dans les cartes en haut de la page. Voyons-les un par un.` });
     OUTILS.forEach(outil => list.push({
       route: 'indicateurs',
-      target: `#sam-tools a[href="#/${outil.id}"]`,
+      target: `#sam-tools a[data-group="${outil.id}"]`,
       title: outil.title,
       text: outil.text
     }));

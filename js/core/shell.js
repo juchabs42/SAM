@@ -11,17 +11,27 @@ import { startTour, maybeStartTour } from './visite.js';
 import { stationStore, stationState, stationToWatch, GROUP_MAX } from './stations.js';
 import { storage, debounce, escapeHtml, formatDateShort, loadScript, loadCss, VENDOR, isISODate, todayISO } from './util.js';
 
-const APP_VERSION = '2026-12-05.2';
+const APP_VERSION = '2026-12-05.3';
 
 export const TOOLS = [
-  { id: 'indicateurs', title: 'SAM Indicateurs agroclimatiques', card: 'Indicateurs <br>agro&shy;clima&shy;tiques', icon: 'toolIndicateurs' },
-  { id: 'irrigation', title: 'SAM Programmation irrigation', card: 'Program&shy;mation <br>irrigation', icon: 'toolIrrigation' },
+  { id: 'indicateurs', title: 'SAM Indicateurs agroclimatiques', tab: 'Indicateurs', icon: 'toolIndicateurs' },
+  { id: 'irrigation', title: 'SAM Programmation irrigation', tab: 'Programmation', icon: 'toolIrrigation' },
   // « Bilan irrigation » : remplace définitivement l'ancien Bilan hydrique (anciens liens #/bilan redirigés).
-  { id: 'pilotage', title: 'SAM Bilan irrigation', card: 'Bilan <br>irrigation', icon: 'toolBilan' },
-  { id: 'phenologie', title: 'SAM Suivi phénologique', card: 'Suivi <br>phéno&shy;logique', icon: 'toolPheno', admin: true },
-  { id: 'tavelure', title: 'SAM Tavelure', card: 'Tavelure', icon: 'toolTavelure', admin: true },
-  { id: 'piegeage', title: 'SAM Piégeage', card: 'Piégeage', icon: 'toolPiegeage', admin: true }
+  { id: 'pilotage', title: 'SAM Bilan irrigation', tab: 'Bilan', icon: 'toolBilan' },
+  { id: 'maladies', title: 'SAM Modèles maladies', tab: 'Tavelure (Mills)', icon: 'toolTavelure' },
+  { id: 'phenologie', title: 'SAM Suivi phénologique', tab: 'Phénologie', icon: 'toolPheno', admin: true },
+  { id: 'tavelure', title: 'SAM Tavelure', tab: 'Tavelure', icon: 'toolTavelure', admin: true },
+  { id: 'piegeage', title: 'SAM Piégeage', tab: 'Piégeage', icon: 'toolPiegeage', admin: true }
 ];
+// Cartes de « Outils SAM » : chaque carte regroupe un ou plusieurs outils (onglets sous les cartes).
+// Chaque outil garde son adresse (#/irrigation, #/pilotage…) : anciens liens et favoris inchangés.
+const GROUPS = [
+  { id: 'indicateurs', card: 'Indicateurs <br>agro&shy;clima&shy;tiques', img: 'indicateurs', tools: ['indicateurs'] },
+  { id: 'irrigation', card: 'Irrigation', img: 'irrigation', tools: ['irrigation', 'pilotage'] },
+  { id: 'maladies', card: 'Modèles <br>maladies', img: 'tavelure', tools: ['maladies'] },
+  { id: 'suivi', card: 'Suivi <br>SudExpé', img: 'phenologie', tools: ['phenologie', 'tavelure', 'piegeage'] }
+];
+const groupOf = toolId => GROUPS.find(g => g.tools.includes(toolId)) || null;
 // Rubriques hors « Outils SAM » : pas de cartes d'outils.
 const SECTIONS = [
   { id: 'donnees', title: 'Données des stations SAM', section: true, sidebar: 'stations' },
@@ -525,11 +535,24 @@ function toolVisible(tool) {
 }
 
 function renderToolCards(activeId) {
-  $('sam-tools').innerHTML = TOOLS.filter(toolVisible).map(tool => `
-    <a class="sam-tool-card${tool.id === activeId ? ' is-active' : ''}" href="#/${tool.id}" ${tool.id === activeId ? 'aria-current="page"' : ''}>
-      <span class="sam-tool-card-icon"><img src="assets/img/tools/${tool.id}.png" alt="" width="40" height="40" decoding="async"></span>
-      <span class="sam-tool-card-label">${tool.card}</span>
-    </a>`).join('');
+  const visibles = g => g.tools.map(id => TOOLS.find(t => t.id === id)).filter(t => t && toolVisible(t));
+  const actif = groupOf(activeId);
+  $('sam-tools').innerHTML = GROUPS.filter(g => visibles(g).length).map(g => {
+    const outils = visibles(g);
+    const dernier = storage.get(`lastTool.${g.id}`, null);
+    const cible = g === actif ? activeId : (outils.find(t => t.id === dernier) || outils[0]).id;
+    const on = g === actif;
+    return `
+    <a class="sam-tool-card${on ? ' is-active' : ''}" data-group="${g.id}" href="#/${cible}" ${on ? 'aria-current="page"' : ''}>
+      <span class="sam-tool-card-icon"><img src="assets/img/tools/${g.img}.png" alt="" width="40" height="40" decoding="async"></span>
+      <span class="sam-tool-card-label">${g.card}</span>
+    </a>`;
+  }).join('');
+  // Onglets des outils du groupe ouvert (s'il en a plusieurs)
+  const onglets = actif ? visibles(actif) : [];
+  const barre = $('sam-subtabs');
+  barre.innerHTML = onglets.length > 1 ? onglets.map(t => `<a class="sam-subtab${t.id === activeId ? ' is-active' : ''}" href="#/${t.id}"${t.id === activeId ? ' aria-current="page"' : ''}>${t.tab}</a>`).join('') : '';
+  barre.classList.toggle('hidden', onglets.length < 2);
   const active = $('sam-tools').querySelector('.is-active');
   if (active && window.matchMedia('(max-width: 760px)').matches) {
     active.scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -862,6 +885,7 @@ async function mountTool(tool) {
   document.title = `${tool.title.replace(/^SAM /, '').replace(/ SAM$/, '')} — SAM`;
   $('sam-title').textContent = tool.title;
   $('sam-tools').classList.toggle('hidden', Boolean(tool.section));
+  if (tool.section) $('sam-subtabs').classList.add('hidden');
   if (!tool.section) renderToolCards(tool.id);
   applyLayout(tool);
   updateTopNav(tool);
@@ -925,7 +949,11 @@ function handleRoute() {
     window.location.replace(`#/${next}`);
     return;
   }
-  if (TOOLS.includes(tool)) storage.set('lastTool', tool.id);
+  if (TOOLS.includes(tool)) {
+    storage.set('lastTool', tool.id);
+    const g = groupOf(tool.id);
+    if (g) storage.set(`lastTool.${g.id}`, tool.id);
+  }
   if (currentMount?.tool?.id === tool.id) return;
   mountTool(tool);
 }
