@@ -2,6 +2,7 @@
 // Lecture par tous les comptes ; saisie réservée aux administrateurs SAM (équipe SudExpé).
 import { presets } from '../core/period.js';
 import { todayISO, addDaysISO, storage } from '../core/util.js';
+import { places, searchPlaces, locateMe, placeLabel } from '../core/places.js';
 import { enableChartZoom } from '../core/charts.js';
 
 const DEFAULT_SCALE = { moyen: 500, fort: 2000 };
@@ -22,7 +23,15 @@ const TEMPLATE = `
       <div><p class="panel-kicker">Contaminations</p><h3>Contaminations calculées depuis le biofix</h3></div>
     </div>
     <div class="tav-contam-filtres">
-      <label>Station<select id="contamStation"></select></label>
+      <label>Données<select id="contamStation"></select></label>
+      <div class="tav-contam-lieu">
+        <label for="contamLieuQ">Autre lieu</label>
+        <div class="tav-contam-lieu-ligne">
+          <input type="search" id="contamLieuQ" placeholder="Commune…" autocomplete="off">
+          <button type="button" class="secondary-button" id="contamGps">Ma position</button>
+        </div>
+        <div class="tav-contam-lieu-res" id="contamLieuRes"></div>
+      </div>
     </div>
     <p class="tav-contam-note" id="contamNote"></p>
     <div id="contamVide" class="empty-state hidden"></div>
@@ -326,35 +335,206 @@ export async function mount(root, ctx) {
       : 'Aucune période humide avec pluie depuis le biofix.';
   }
 
+  // ---- Calcul pour un lieu : météo Open-Meteo (même méthode que supabase/tavelure_contaminations.sql)
+  // Une heure est humide s'il pleut ou si la probabilité d'humectation du feuillage d'Open-Meteo atteint 50 %.
+  const HUMECT_SEUIL = 50;
+  const MILLS = [
+    [1, 40, 69, 93, null], [2, 34, 69, 93, null], [3, 30, 52, 65, null], [4, 27, 42, 57, null],
+    [5, 21, 34, 50, null], [6, 18, 27, 44, 17], [7, 15, 23, 37, 17], [8, 13, 21, 34, 17], [9, 12, 17, 27, 17],
+    [10, 11, 16, 26, 16], [11, 9, 14, 22, 15], [12, 8, 12, 20, 14], [13, 8, 12, 20, 14], [14, 7, 11, 19, 13],
+    [15, 7, 11, 19, 12], [15.5, 6.5, 10, 17, 11], [16, 6, 9, 16, 10], [24, 6, 9, 16, 9], [24.5, 6.5, 9, 16, 9],
+    [25, 8, 11, 18, 9], [25.5, 10, 14, 23, 9]
+  ];
+  const millsSeuils = t => {
+    const r = Math.max(1, Math.min(25.5, Math.round(t * 2) / 2));
+    const [, legere, moyenne, grave, taches] = [...MILLS].reverse().find(l => l[0] <= r);
+    return { legere, moyenne, grave, taches };
+  };
+  const jourParis = ms => new Date(ms).toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
+
+  function periodeSaison() {
+    const biofix = getJ0();
+    if (!biofix) return null;
+    const auj = todayISO();
+    let fin = monitoring.suivi_termine && monitoring.date_fin && monitoring.date_fin < auj ? monitoring.date_fin : auj;
+    if (fin < biofix) fin = biofix;
+    return { biofix, fin };
+  }
+
+  async function meteoHoraire(lieu, debut, fin) {
+    const params = new URLSearchParams({
+      latitude: lieu.latitude, longitude: lieu.longitude, start_date: debut, end_date: fin,
+      hourly: 'temperature_2m,precipitation,leaf_wetness_probability', timezone: 'UTC', timeformat: 'unixtime'
+    });
+    const essais = [`https://historical-forecast-api.open-meteo.com/v1/forecast?${params}`, `https://api.open-meteo.com/v1/forecast?${params}`];
+    let derniere = null;
+    for (const url of essais) {
+      try {
+        const r = await fetch(url);
+        const j = await r.json();
+        if (!r.ok || j.error) throw new Error(j.reason || `Erreur ${r.status}`);
+        const h = j.hourly;
+        return h.time.map((t, i) => ({ ms: t * 1000, t: h.temperature_2m[i], pluie: h.precipitation[i] ?? 0, lwp: h.leaf_wetness_probability[i] }));
+      } catch (e) { derniere = e; }
+    }
+    throw derniere;
+  }
+
+  function episodesMills(heures, debutMs) {
+    const maintenant = Date.now();
+    const mesurees = heures.filter(h => h.ms + 3600000 <= maintenant);
+    const derniere = mesurees.length ? mesurees[mesurees.length - 1].ms + 3600000 : null;
+    const fermeture = (mesurees.length ? mesurees[mesurees.length - 1].ms : debutMs) + 3600000;
+    const suite = [...mesurees, ...Array.from({ length: 8 }, (_, k) => ({ ms: fermeture + k * 3600000, t: null, pluie: 0, lwp: 0 }))];
+    const res = [];
+    let ep = null;
+    let sec = 0;
+    for (const h of suite) {
+      const humide = h.pluie > 0 || (h.lwp != null && h.lwp >= HUMECT_SEUIL);
+      if (humide) {
+        if (!ep) ep = { debut: h.ms, heures: 0, pluie: 0, tmin: null, tmax: null };
+        ep.heures += 1; sec = 0; ep.fin = h.ms + 3600000; ep.pluie += h.pluie || 0;
+        if (h.t != null) { ep.tmin = ep.tmin == null ? h.t : Math.min(ep.tmin, h.t); ep.tmax = ep.tmax == null ? h.t : Math.max(ep.tmax, h.t); }
+      } else if (ep) {
+        sec += 1;
+        if (sec >= 8) {
+          if (ep.pluie >= 0.2 && ep.fin >= debutMs && ep.debut >= debutMs) {
+            const tm = ep.tmin == null ? null : (ep.tmin + ep.tmax) / 2;
+            const s = tm == null ? null : millsSeuils(tm);
+            const gravite = !s ? 'aucune' : ep.heures >= s.grave ? 'grave' : ep.heures >= s.moyenne ? 'moyenne' : ep.heures >= s.legere ? 'legere' : 'aucune';
+            res.push({
+              debut: new Date(ep.debut).toISOString(), fin: new Date(ep.fin).toISOString(), heures_humides: ep.heures,
+              pluie: Math.round(ep.pluie * 10) / 10, t_moy: tm == null ? null : Math.round(tm * 10) / 10, gravite,
+              taches_vers: gravite !== 'aucune' && s.taches ? addDaysISO(jourParis(ep.debut), s.taches) : null,
+              en_cours: derniere == null || derniere < ep.fin + 8 * 3600000
+            });
+          }
+          ep = null; sec = 0;
+        }
+      }
+    }
+    return res;
+  }
+
+  async function saisonLieu(lieu) {
+    const p = periodeSaison();
+    if (!p) return { biofix: null };
+    const heures = await meteoHoraire(lieu, addDaysISO(p.biofix, -2), p.fin);
+    const debutMs = new Date(`${p.biofix}T00:00:00`).getTime();
+    const pluieJour = new Map();
+    heures.forEach(h => {
+      const j = jourParis(h.ms);
+      if (j < p.biofix || j > p.fin || h.ms > Date.now()) return;
+      pluieJour.set(j, (pluieJour.get(j) || 0) + (h.pluie || 0));
+    });
+    return {
+      biofix: p.biofix, fin: p.fin, capteur: true,
+      episodes: episodesMills(heures, debutMs),
+      pluie: [...pluieJour].map(([jour, mm]) => ({ jour, mm: Math.round(mm * 10) / 10 }))
+    };
+  }
+
+  // ---- Source des données : station SAM (comptes qui voient les stations) ou lieu
+  let contamStations = [];
+  let contamCle = null;
+  const lieuxProposes = () => {
+    const liste = [...places.saved];
+    if (places.current && !liste.some(p => p.id === places.current.id)) liste.unshift(places.current);
+    return liste;
+  };
+  function remplirSources() {
+    const sel = byId('contamStation');
+    const opt = (v, t) => `<option value="${escapeHtml(v)}">${escapeHtml(t)}</option>`;
+    sel.innerHTML = (contamStations.length ? `<optgroup label="Stations SAM (mesures)">${contamStations.map(st => opt(`st:${st.id}`, st.nom)).join('')}</optgroup>` : '')
+      + `<optgroup label="Lieux (Open-Meteo)">${lieuxProposes().map(p => opt(`lieu:${p.id}`, placeLabel(p))).join('')}</optgroup>`;
+    const valeurs = [...sel.options].map(o => o.value);
+    const garde = contamCle || storage.get('tavelure.contamSource', null);
+    sel.value = valeurs.includes(garde) ? garde : valeurs[0];
+    contamCle = sel.value;
+  }
+
   async function chargerContam() {
-    const station = byId('contamStation').value;
+    const cle = byId('contamStation').value || '';
     const vide = msg => { byId('contamGraphe').classList.add('hidden'); byId('contamVide').textContent = msg; byId('contamVide').classList.remove('hidden'); contamChart?.destroy(); contamChart = null; };
-    if (!station) return vide('Aucune station disponible.');
-    const { data, error } = await supabaseClient.rpc('sam_tavelure_saison', { p_station: station });
-    if (ctx.scope.disposed) return;
-    if (error) return vide(`Calcul indisponible : ${error.message}`);
+    if (!cle) return vide('Choisissez une station ou un lieu.');
+    const methode = 'selon la table de Mills révisée (MacHardy et Gadoury 1989, Stensvand et al. 1997). À comparer avec RIMpro.';
+    let data;
+    let note;
+    if (cle.startsWith('st:')) {
+      const { data: d, error } = await supabaseClient.rpc('sam_tavelure_saison', { p_station: cle.slice(3) });
+      if (ctx.scope.disposed || byId('contamStation').value !== cle) return;
+      if (error) return vide(`Calcul indisponible : ${error.message}`);
+      data = d;
+      if (data?.biofix && !data.capteur) {
+        byId('contamNote').textContent = '';
+        return vide('Cette station n’a pas de capteur d’humectation du feuillage : le calcul n’est pas possible avec ses mesures. Choisissez plutôt le lieu de la parcelle (données Open-Meteo).');
+      }
+      note = 'SAM calcule d’après les mesures de la station si les conditions d’une contamination ont été réunies : durée d’humectation (capteur d’humectation du feuillage ou pluie) et température,';
+    } else {
+      const lieu = lieuxProposes().find(p => `lieu:${p.id}` === cle);
+      if (!lieu) return vide('Lieu introuvable.');
+      if (getJ0()) { byId('contamVide').textContent = 'Chargement des données Open-Meteo…'; byId('contamVide').classList.remove('hidden'); }
+      try { data = await saisonLieu(lieu); } catch (e) {
+        if (ctx.scope.disposed) return;
+        return vide(`Données Open-Meteo indisponibles : ${e.message}`);
+      }
+      if (ctx.scope.disposed || byId('contamStation').value !== cle) return;
+      note = `Pour ${placeLabel(lieu)}, SAM calcule d’après les données horaires Open-Meteo (modèles météo, pas de mesure sur place) si les conditions d’une contamination ont été réunies : durée d’humectation (probabilité d’humectation du feuillage ≥ ${HUMECT_SEUIL} % ou pluie) et température,`;
+    }
     if (!data?.biofix) {
       byId('contamNote').textContent = '';
       return vide('Le calcul démarrera au biofix : renseignez la date du stade 7 des périthèces (spores prêtes à être projetées) dans le tableau des stades ci-dessous.');
     }
-    byId('contamNote').textContent = `Du biofix (stade 7 le ${formatDate(data.biofix)}) au ${formatDate(data.fin)}. Après chaque pluie, SAM calcule d’après les mesures de la station si les conditions d’une contamination ont été réunies : durée d’humectation (humidité de l’air ≥ 90 % ou pluie) et température, selon la table de Mills révisée (MacHardy et Gadoury 1989, Stensvand et al. 1997). À comparer avec RIMpro.`;
+    byId('contamNote').textContent = `Du biofix (stade 7 le ${formatDate(data.biofix)}) au ${formatDate(data.fin)}. ${note} ${methode}`;
     byId('contamVide').classList.add('hidden');
     byId('contamGraphe').classList.remove('hidden');
     dessinerContam(data);
   }
 
-  async function initContam() {
-    const sel = byId('contamStation');
-    const { data, error } = await supabaseClient.rpc('sam_tavelure_stations');
-    if (ctx.scope.disposed) return;
-    if (error || !data?.length) { byId('contamPanel').classList.add('hidden'); return; }
-    const garde = storage.get('tavelure.contamStation', null);
-    sel.innerHTML = data.map(st => `<option value="${escapeHtml(st.id)}">${escapeHtml(st.nom)}</option>`).join('');
-    sel.value = data.some(st => st.id === garde) ? garde : data[0].id;
-    sel.addEventListener('change', () => { storage.set('tavelure.contamStation', sel.value); chargerContam(); });
+  function choisirLieu(lieu) {
+    places.select(lieu);
+    contamCle = `lieu:${lieu.id}`;
+    storage.set('tavelure.contamSource', contamCle);
+    byId('contamLieuQ').value = '';
+    byId('contamLieuRes').innerHTML = '';
+    remplirSources();
     chargerContam();
   }
-  initContam();
+
+  async function initContam() {
+    const sel = byId('contamStation');
+    if (ctx.voitStations || ctx.isAdmin) {
+      const { data, error } = await supabaseClient.rpc('sam_tavelure_stations');
+      if (ctx.scope.disposed) return;
+      if (!error && data?.length) contamStations = data;
+    }
+    remplirSources();
+    sel.addEventListener('change', () => { contamCle = sel.value; storage.set('tavelure.contamSource', sel.value); chargerContam(); });
+
+    const q = byId('contamLieuQ');
+    const res = byId('contamLieuRes');
+    let minuterie = null;
+    q.addEventListener('input', () => {
+      clearTimeout(minuterie);
+      const texte = q.value.trim();
+      if (texte.length < 2) { res.innerHTML = ''; return; }
+      minuterie = setTimeout(async () => {
+        try {
+          const liste = await searchPlaces(texte);
+          if (ctx.scope.disposed) return;
+          res.innerHTML = liste.length
+            ? liste.map((pl, i) => `<button type="button" data-i="${i}">${escapeHtml(pl.name)} <small>${escapeHtml([pl.postcode, pl.admin2].filter(Boolean).join(' · '))}</small></button>`).join('')
+            : '<span class="tav-contam-muet">Aucun lieu trouvé.</span>';
+          res.querySelectorAll('button').forEach(b => b.addEventListener('click', () => choisirLieu(liste[Number(b.dataset.i)])));
+        } catch { res.innerHTML = '<span class="tav-contam-muet">Recherche indisponible.</span>'; }
+      }, 300);
+    });
+    q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); res.querySelector('button')?.click(); } });
+    byId('contamGps').addEventListener('click', async () => {
+      try { choisirLieu(await locateMe()); } catch (e) { ctx.ui?.toast?.(e.message); }
+    });
+    chargerContam();
+  }
   ctx.scope.add?.(() => contamChart?.destroy());
 
   // Période choisie juste au-dessus du graphique des projections.
@@ -777,6 +957,7 @@ export async function mount(root, ctx) {
   ctx.period.refresh();
   if (results[0] && results[1]) hideDatabaseWarning();
   refreshDataViews();
+  initContam(); // après les stades et l'état du suivi : le calcul part du biofix
 
   return { unmount() { if (chart) chart.destroy(); } };
 }

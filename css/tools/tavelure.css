@@ -371,3 +371,14 @@
 .tool-tavelure .tav-contam-chart { height: 300px; position: relative; }
 .tool-tavelure .tav-contam-resume { margin: 10px 0 0; font-size: .88rem; color: #2b3038; }
 @media (max-width: 600px) { .tool-tavelure .tav-contam-chart { height: 240px; } }
+.tool-tavelure .tav-contam-filtres { align-items: flex-start; }
+.tool-tavelure .tav-contam-lieu { display: grid; gap: 4px; position: relative; }
+.tool-tavelure .tav-contam-lieu > label { font-size: .82rem; font-weight: 600; color: var(--muted, #5f6670); }
+.tool-tavelure .tav-contam-lieu-ligne { display: flex; gap: 8px; }
+.tool-tavelure .tav-contam-lieu-ligne input { flex: 1; min-width: 0; width: 220px; padding: 8px 10px; border: 1px solid var(--line, #d8dce2); border-radius: 8px; background: #fff; font: inherit; color: inherit; }
+.tool-tavelure .tav-contam-lieu-res { display: grid; gap: 2px; }
+.tool-tavelure .tav-contam-lieu-res:empty { display: none; }
+.tool-tavelure .tav-contam-lieu-res button { text-align: left; padding: 7px 10px; border: 1px solid var(--line, #d8dce2); border-radius: 8px; background: #fff; font: inherit; cursor: pointer; }
+.tool-tavelure .tav-contam-lieu-res button:hover { background: #f4f6f8; }
+.tool-tavelure .tav-contam-lieu-res small { color: var(--muted, #5f6670); }
+.tool-tavelure .tav-contam-muet { font-size: .85rem; color: var(--muted, #5f6670); }

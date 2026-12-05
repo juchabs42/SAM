@@ -1,12 +1,14 @@
 -- =============================================================================
 -- SAM — contaminations tavelure calculées à partir des mesures des stations
 -- -----------------------------------------------------------------------------
--- Exécuté le 04/12/2026. À relancer sans risque (create or replace).
+-- Exécuté le 04/12/2026, mis à jour le 05/12/2026 (stations réservées aux comptes qui voient les stations). À relancer sans risque (create or replace).
 --
 -- Méthode : table de Mills révisée (MacHardy & Gadoury 1989, Phytopathology 79:304 ;
 -- Stensvand et al. 1997, Phytopathology 87:1046), telle que publiée par l'OMAFRA :
---   - humectation estimée heure par heure : humide si pluie > 0 ou HR >= 90 %
---     (sam_private.humectation_horaire, Sentelhas et al. 2008) ;
+--   - humectation heure par heure : humide si pluie > 0 ou capteur d'humectation >= 50 %
+--     (sam_private.humectation_horaire) ; une station sans capteur n'a pas de calcul.
+--     Le site fait le même calcul pour un lieu avec les données Open-Meteo
+--     (leaf_wetness_probability >= 50 % ou pluie), dans js/tools/tavelure.js ;
 --   - une période humide commence à la première heure humide et se termine quand l'air
 --     redevient sec ; deux périodes séparées de moins de 8 h sèches n'en font qu'une
 --     (les heures sèches ne comptent pas) ;
@@ -90,9 +92,9 @@ language plpgsql stable security definer set search_path = ''
 as $$
 declare
   v_j0 date; v_fin date; v_aujourdhui date := (now() at time zone 'Europe/Paris')::date;
-  v_debut_ts timestamptz; v_fin_ts timestamptz;
+  v_debut_ts timestamptz; v_fin_ts timestamptz; v_capteur boolean;
 begin
-  if auth.uid() is null or not (public.sam_voit_outils() or public.is_sam_admin()) then
+  if auth.uid() is null or not (public.sam_voit_stations() or public.is_sam_admin()) then
     raise exception 'Accès refusé' using errcode = '42501';
   end if;
   if not exists (select 1 from public.stations s where s.id = p_station and s.installee) then
@@ -106,12 +108,15 @@ begin
   if v_fin < v_j0 then v_fin := v_j0; end if;
   v_debut_ts := v_j0::timestamp at time zone 'Europe/Paris';
   v_fin_ts := (v_fin + 1)::timestamp at time zone 'Europe/Paris';
+  select exists (select 1 from public.station_mesures m where m.station_id = p_station
+                   and m.mesure_le >= v_debut_ts and m.mesure_le < v_fin_ts and m.autres ? 'hum') into v_capteur;
   return jsonb_build_object(
     'biofix', v_j0,
     'fin', v_fin,
-    'episodes', coalesce((select jsonb_agg(to_jsonb(e) order by e.debut)
+    'capteur', v_capteur,
+    'episodes', case when v_capteur then coalesce((select jsonb_agg(to_jsonb(e) order by e.debut)
                           from sam_private.tavelure_episodes(p_station, v_debut_ts, v_fin_ts) e
-                          where e.debut >= v_debut_ts), '[]'::jsonb),
+                          where e.debut >= v_debut_ts), '[]'::jsonb) else '[]'::jsonb end,
     'pluie', coalesce((select jsonb_agg(jsonb_build_object('jour', j.jour, 'mm', j.mm) order by j.jour)
                        from (select (h.heure at time zone 'Europe/Paris')::date jour, round(sum(h.pluie)::numeric, 1) mm
                              from sam_private.humectation_horaire(p_station, v_debut_ts, v_fin_ts) h group by 1) j), '[]'::jsonb)
@@ -126,7 +131,7 @@ returns table (id text, nom text)
 language sql stable security definer set search_path = ''
 as $$
   select s.id, s.nom from public.stations s
-  where auth.uid() is not null and (public.sam_voit_outils() or public.is_sam_admin())
+  where auth.uid() is not null and (public.sam_voit_stations() or public.is_sam_admin())
     and s.installee and s.active
   order by s.nom;
 $$;

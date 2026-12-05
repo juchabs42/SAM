@@ -16,15 +16,6 @@ const COLORS = {
   temp: '#db0b1f', tmax: '#7d0a16', tmoy: '#db0b1f', tmin: '#3b8ad9',
   hr: '#2e7d32', hrLight: '#8cc58f', rain: '#3b8ad9', cumul: '#1f3b63', humect: '#0f766e'
 };
-// Humectation estimée : heure humide si l'humidité de l'air atteint ce seuil ou s'il pleut
-// (seuil constant HR ≥ 90 %, Sentelhas et al. 2008 : erreur moyenne de 1,2 à 1,9 h par jour).
-const HUMECT_SEUIL_HR = 90;
-const humideEstime = row => {
-  if (!row) return null;
-  if ((row.rain ?? 0) > 0) return true;
-  if (row.hr === null || row.hr === undefined) return row.rain === null || row.rain === undefined ? null : false;
-  return row.hr >= HUMECT_SEUIL_HR;
-};
 const SENSOR_COLORS = ['#7c3aed', '#0f766e', '#b45309', '#be185d', '#475569', '#0891b2'];
 // Groupes de stations : une couleur par station, bien distinctes (8 stations au plus).
 const GROUP_COLORS = ['#1f6fb2', '#d62728', '#2e9d3a', '#ef7d00', '#7b3fb8', '#0aa5b8', '#8c564b', '#d6439b'];
@@ -444,9 +435,7 @@ export async function mount(root, ctx) {
     const byDay = new Map();
     hourly.forEach(row => {
       const key = dayKey(row.at);
-      const d = byDay.get(key) || { t: [], hr: [], rain: 0, rainSeen: false, n: 0, others: {}, wet: 0, wetSeen: false };
-      const humide = humideEstime(row);
-      if (humide !== null) { d.wetSeen = true; if (humide) d.wet += 1; }
+      const d = byDay.get(key) || { t: [], hr: [], rain: 0, rainSeen: false, n: 0, others: {} };
       if (row.t !== null) d.t.push(row.t);
       if (row.hr !== null) d.hr.push(row.hr);
       if (row.rain !== null) { d.rain += row.rain; d.rainSeen = true; }
@@ -471,7 +460,6 @@ export async function mount(root, ctx) {
         hr: avg(d?.hr),
         rain: d?.rainSeen ? d.rain : null,
         n: d?.n || 0,
-        wet: d?.wetSeen ? d.wet : null,
         others: Object.fromEntries(Object.entries(d?.others || {}).map(([code, list]) => [code, avg(list)]))
       });
     }
@@ -549,20 +537,6 @@ export async function mount(root, ctx) {
     return specs;
   }
 
-  /** Humectation estimée à partir de l'humidité de l'air et de la pluie (pas de capteur nécessaire). */
-  function humectEstimeeSpec(base) {
-    const hint = `Estimation : une heure est comptée humide quand l’humidité de l’air atteint ${HUMECT_SEUIL_HR} % ou qu’il pleut. Méthode publiée, précise à 1 à 2 heures près par jour ; elle ne remplace pas un capteur fiable.`;
-    if (base.mode === 'hourly') {
-      return { id: 'humect-est', title: 'Humectation estimée', unit: '', hint, kind: 'line', yMin: 0, yMax: 1,
-        short: true,
-        datasets: [{ label: 'Heure humide (estimation)', type: 'bar', plein: true, color: 'rgba(15, 118, 110, .55)',
-          data: base.items.map(it => { const h = humideEstime(it.row); return h === null ? null : h ? 1 : 0; }) }],
-        ticksLabel: v => (v === 1 ? 'humide' : v === 0 ? 'sec' : '') };
-    }
-    return { id: 'humect-est', title: 'Humectation estimée', unit: 'h', hint, kind: 'line', yMin: 0, yMax: 24,
-      datasets: [{ label: 'Heures humides par jour (estimation)', type: 'bar', color: COLORS.humect, data: base.items.map(d => d.wet) }] };
-  }
-
   /** Graphique d'un tensiomètre : réglage Administration > Capteurs, sinon ts1 à ts3 en surface. */
   function tensioDepth(code) {
     const set = sensorLabels[code]?.graphique;
@@ -628,7 +602,6 @@ export async function mount(root, ctx) {
     const time = { items: base.items, mode: base.mode };
     const datasets = spec.datasets.map(ds => {
       if (ds.type === 'bar') {
-        if (ds.plein) return { type: 'bar', label: ds.label, data: ds.data, backgroundColor: ds.color, borderRadius: 0, barPercentage: 1, categoryPercentage: 1, yAxisID: 'y' };
         return { type: 'bar', label: ds.label, data: ds.data, backgroundColor: ds.color, borderRadius: 2, maxBarThickness: 14, yAxisID: 'y' };
       }
       return {
@@ -649,7 +622,7 @@ export async function mount(root, ctx) {
         beginAtZero: spec.kind === 'rain' || spec.beginAtZero === true,
         min: spec.yMin, max: spec.yMax,
         grid: { color: '#eef0f3' }, border: { display: false },
-        ticks: spec.ticksLabel ? { color: '#4b5058', stepSize: 1, callback: spec.ticksLabel } : { color: '#4b5058' },
+        ticks: { color: '#4b5058' },
         title: { display: Boolean(spec.unit), text: spec.unit, color: '#4b5058', font: { size: 12, weight: '600' } }
       }
     };
@@ -667,7 +640,7 @@ export async function mount(root, ctx) {
           legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 9, boxHeight: 8, padding: 16, font: { size: 13 }, color: '#2b3038' } },
           tooltip: {
             padding: 10, cornerRadius: 8,
-            callbacks: { label: c => `${c.dataset.label} : ${c.parsed.y === null ? '—' : spec.ticksLabel ? spec.ticksLabel(c.parsed.y) : formatNumber(c.parsed.y, spec.unit === '%' || spec.unit === 'cb' || spec.unit === 'h' ? 0 : 1)}${spec.unit === 'h' && c.parsed.y !== null ? ' h' : ''}` }
+            callbacks: { label: c => `${c.dataset.label} : ${c.parsed.y === null ? '—' : formatNumber(c.parsed.y, spec.unit === '%' || spec.unit === 'cb' || spec.unit === 'h' ? 0 : 1)}${spec.unit === 'h' && c.parsed.y !== null ? ' h' : ''}` }
           },
           samTimeTicks: time
         },
@@ -705,7 +678,7 @@ export async function mount(root, ctx) {
         </div>
         <button class="sam-csv-button" type="button" data-csv="${spec.id}" title="Télécharger les données de ce graphique (CSV)">CSV</button>
       </header>
-      <div class="don-chart${spec.kind === 'rain' || spec.short ? ' is-short' : ''}"><canvas aria-label="${escapeHtml(spec.title)}"></canvas></div>
+      <div class="don-chart${spec.kind === 'rain' ? ' is-short' : ''}"><canvas aria-label="${escapeHtml(spec.title)}"></canvas></div>
     </article>`).join('');
     specs.forEach(spec => {
       const canvas = container.querySelector(`[data-chart="${spec.id}"] canvas`);
