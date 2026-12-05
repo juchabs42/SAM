@@ -125,12 +125,13 @@ end $$;
 revoke all on function public.sam_tavelure_saison(text) from public, anon;
 grant execute on function public.sam_tavelure_saison(text) to authenticated;
 
--- Stations proposées dans l'outil (nom seulement, sans les mesures)
-create or replace function public.sam_tavelure_stations()
-returns table (id text, nom text)
+-- Stations proposées dans l'outil (nom, commune et position pour les prévisions Open-Meteo, sans les mesures)
+drop function if exists public.sam_tavelure_stations();
+create function public.sam_tavelure_stations()
+returns table (id text, nom text, commune text, latitude double precision, longitude double precision)
 language sql stable security definer set search_path = ''
 as $$
-  select s.id, s.nom from public.stations s
+  select s.id, s.nom, s.commune, s.latitude::double precision, s.longitude::double precision from public.stations s
   where auth.uid() is not null and (public.sam_voit_stations() or public.is_sam_admin())
     and s.installee and s.active
   order by s.nom;

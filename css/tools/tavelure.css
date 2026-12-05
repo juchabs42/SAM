@@ -382,3 +382,5 @@
 .tool-tavelure .tav-contam-lieu-res button:hover { background: #f4f6f8; }
 .tool-tavelure .tav-contam-lieu-res small { color: var(--muted, #5f6670); }
 .tool-tavelure .tav-contam-muet { font-size: .85rem; color: var(--muted, #5f6670); }
+.tool-tavelure .tav-contam-legende i.is-pluie-prevue { background: rgba(59, 138, 217, .35); border: 1px solid #3b8ad9; }
+.tool-tavelure .tav-contam-legende i.is-prevision { background: rgba(90, 100, 115, .1); border: 1px dashed #7b8490; }
