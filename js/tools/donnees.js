@@ -13,9 +13,24 @@ const DATA_START = '2026-09-01';
 const PAGE = 1000;
 const HOUR = 3600000;
 const COLORS = {
-  temp: '#db0b1f', tmax: '#7d0a16', tmoy: '#db0b1f', tmin: '#3b8ad9',
+  temp: '#db0b1f', tmax: '#7d0a16', tmoy: '#db0b1f', tmin: '#3b8ad9', humide: '#6d28d9', tsec: '#f2a3ab',
   hr: '#2e7d32', hrLight: '#8cc58f', rain: '#3b8ad9', cumul: '#1f3b63', humect: '#0f766e'
 };
+// Température humide (thermomètre mouillé) : calcul psychrométrique à partir de T et HR
+// (Magnus-Tetens, coefficient psychrométrique 0,000662 /°C, pression 1013 hPa), résolu par dichotomie.
+// Référence pour déclencher et arrêter l'aspersion antigel (Snyder et de Melo-Abreu, FAO 2005).
+function tempHumide(t, hr) {
+  if (t === null || hr === null || !Number.isFinite(t) || !Number.isFinite(hr) || hr <= 0) return null;
+  const es = x => 6.1078 * Math.exp(17.27 * x / (x + 237.3));
+  const e = Math.min(hr, 100) / 100 * es(t);
+  let bas = t - 40;
+  let haut = t;
+  for (let k = 0; k < 40; k += 1) {
+    const tw = (bas + haut) / 2;
+    if (es(tw) - 0.000662 * 1013.25 * (t - tw) > e) haut = tw; else bas = tw;
+  }
+  return Math.round((bas + haut) / 2 * 10) / 10;
+}
 const SENSOR_COLORS = ['#7c3aed', '#0f766e', '#b45309', '#be185d', '#475569', '#0891b2'];
 // Groupes de stations : une couleur par station, bien distinctes (8 stations au plus).
 const GROUP_COLORS = ['#1f6fb2', '#d62728', '#2e9d3a', '#ef7d00', '#7b3fb8', '#0aa5b8', '#8c564b', '#d6439b'];
@@ -435,8 +450,10 @@ export async function mount(root, ctx) {
     const byDay = new Map();
     hourly.forEach(row => {
       const key = dayKey(row.at);
-      const d = byDay.get(key) || { t: [], hr: [], rain: 0, rainSeen: false, n: 0, others: {} };
+      const d = byDay.get(key) || { t: [], hr: [], tw: [], rain: 0, rainSeen: false, n: 0, others: {} };
       if (row.t !== null) d.t.push(row.t);
+      const tw = tempHumide(row.t, row.hr);
+      if (tw !== null) d.tw.push(tw);
       if (row.hr !== null) d.hr.push(row.hr);
       if (row.rain !== null) { d.rain += row.rain; d.rainSeen = true; }
       Object.entries(row.others).forEach(([code, value]) => {
@@ -455,6 +472,7 @@ export async function mount(root, ctx) {
         tmin: d?.t.length ? Math.min(...d.t) : null,
         tmax: d?.t.length ? Math.max(...d.t) : null,
         tmoy: avg(d?.t),
+        twmin: d?.tw.length ? Math.min(...d.tw) : null,
         hrmin: d?.hr.length ? Math.min(...d.hr) : null,
         hrmax: d?.hr.length ? Math.max(...d.hr) : null,
         hr: avg(d?.hr),
@@ -529,6 +547,18 @@ export async function mount(root, ctx) {
           { label: 'HR min (%)', data: series(base, d => d.hrmin), color: COLORS.hrLight, dash: [2, 3], width: 1.4 }
         ], { yMin: 0, yMax: 100 }));
       }
+    }
+    if (shown('t1') && shown('hyg1')) {
+      const hint = 'Température d’un thermomètre mouillé, calculée avec la température et l’humidité de l’air. Un végétal mouillé (rosée, pluie, aspersion) descend jusqu’à cette température : c’est la référence pour démarrer et arrêter l’aspersion antigel.';
+      specs.push(base.mode === 'hourly'
+        ? lineSpec('humide', 'Température humide', '°C', [
+          { label: 'Température humide (°C)', data: series(base, it => tempHumide(it.row?.t ?? null, it.row?.hr ?? null)), color: COLORS.humide, width: 2.2 },
+          { label: 'Température de l’air (°C)', data: series(base, it => it.row?.t ?? null), color: COLORS.tsec, width: 1.4 }
+        ], { hint })
+        : lineSpec('humide', 'Température humide', '°C', [
+          { label: 'T humide min (°C)', data: series(base, d => d.twmin), color: COLORS.humide, width: 2.2 },
+          { label: 'T min de l’air (°C)', data: series(base, d => d.tmin), color: COLORS.tsec, width: 1.4 }
+        ], { hint: `${hint} Une valeur par jour : le minimum.` }));
     }
     // La pluviométrie n'est tracée que dans l'onglet Météo.
     if (shown('pluv')) specs.push(rainSpec('rain', base));
