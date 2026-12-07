@@ -4,8 +4,8 @@
 // Biofix (stade 7 des périthèces) et fin de saison : saisis dans Suivi SudExpé > Tavelure.
 import { todayISO, addDaysISO, storage, loadCss } from '../core/util.js';
 import { places, searchPlaces, locateMe, placeLabel } from '../core/places.js';
+import { dessinerFrise, htmlTuiles, htmlCompteurs, htmlLegende, htmlInfo, jourMs, jourLong, quand } from './maladies-vue.js';
 
-const COLORS = { rain: '#3b8ad9' };
 const formatDate = value => (value ? new Date(`${value}T12:00:00`).toLocaleDateString('fr-FR') : '');
 const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[c]));
 
@@ -13,7 +13,7 @@ const TEMPLATE = `
 <div class="tool-main">
   <section class="panel" id="contamPanel">
     <div class="panel-header">
-      <div><p class="panel-kicker">Tavelure · table de Mills</p><h3>Contaminations depuis le biofix et prévisions à 7 jours</h3></div>
+      <div><p class="panel-kicker">Tavelure · table de Mills</p><h3>Contaminations de la saison</h3></div>
     </div>
     <div class="tav-contam-filtres">
       <label>Données<select id="contamStation"></select></label>
@@ -26,14 +26,12 @@ const TEMPLATE = `
         <div class="tav-contam-lieu-res" id="contamLieuRes"></div>
       </div>
     </div>
-    <p class="tav-contam-note" id="contamNote"></p>
     <div id="contamVide" class="empty-state hidden"></div>
     <div id="contamGraphe" class="hidden">
-      <div class="tav-contam-legende" aria-hidden="true">
-        <span><i class="is-grave"></i>Grave</span><span><i class="is-moyenne"></i>Moyenne</span><span><i class="is-legere"></i>Légère</span><span><i class="is-aucune"></i>Humide, sans contamination</span><span><i class="is-pluie"></i>Pluie (mm/jour)</span><span><i class="is-pluie-prevue"></i>Pluie prévue</span><span><i class="is-prevision"></i>Prévision (triangle creux)</span>
-      </div>
-      <div class="chart-wrap tav-contam-chart"><canvas id="contamChart" aria-label="Pluie par jour et périodes de contamination tavelure depuis le biofix"></canvas></div>
-      <p class="tav-contam-resume" id="contamResume"></p>
+      <div class="mal-tuiles" id="contamTuiles"></div>
+      <div class="mal-legende" id="contamLegende" aria-hidden="true"></div>
+      <div class="chart-wrap mal-chart"><canvas id="contamChart" aria-label="Périodes de contamination tavelure et pluie par jour depuis le biofix"></canvas></div>
+      <div id="contamInfo"></div>
     </div>
   </section>
 </div>`;
@@ -43,6 +41,7 @@ export async function mount(root, ctx) {
   // Même mise en forme que l'outil Tavelure (panneaux, graphique)
   root.classList.add('tool-tavelure');
   loadCss(`css/tools/tavelure.css${new URL(import.meta.url).search}`).catch(() => {});
+  loadCss(`css/tools/maladies-vue.css${new URL(import.meta.url).search}`).catch(() => {});
   ctx.filters?.({ location: false, period: false });
   const byId = id => root.querySelector(`#${id}`);
   const supabaseClient = ctx.supabase;
@@ -54,139 +53,75 @@ export async function mount(root, ctx) {
   // Contaminations calculées (supabase/tavelure_contaminations.sql)
   // ---------------------------------------------------------------------------
   const GRAVITE = {
-    grave: { label: 'Grave', fond: 'rgba(200, 30, 36, .28)', trait: '#a8141f' },
-    moyenne: { label: 'Moyenne', fond: 'rgba(230, 126, 0, .26)', trait: '#a86d00' },
-    legere: { label: 'Légère', fond: 'rgba(240, 200, 0, .30)', trait: '#8a7000' },
-    aucune: { label: 'Pas de contamination', fond: 'rgba(120, 128, 140, .16)', trait: '#6b7280' }
+    grave: { label: 'Grave', pluriel: 'graves', teinte: 'fort' },
+    moyenne: { label: 'Moyenne', pluriel: 'moyennes', teinte: 'moyen' },
+    legere: { label: 'Légère', pluriel: 'légères', teinte: 'faible' },
+    aucune: { label: 'Humide, sans contamination', teinte: 'aucun' }
   };
+  const RANG = { grave: 3, moyenne: 2, legere: 1, aucune: 0 };
   let contamChart = null;
-  const jourMs = iso => new Date(`${iso}T00:00:00`).getTime();
-  const quand = iso => new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(':00', ' h');
   const nombre = v => String(v).replace('.', ',');
+  const plur = (n, s, p) => `${n} ${n > 1 ? p : s}`;
 
-  // Bandes de couleur : une par période humide, de son début à sa fin ; zone grisée des prévisions
-  const bandesPlugin = {
-    id: 'tavBandes',
-    beforeDatasetsDraw(c, _args, opts) {
-      const { ctx: g, chartArea: a, scales: { x } } = c;
-      if (opts.maintenant) {
-        const xn = x.getPixelForValue(opts.maintenant);
-        if (xn < a.right) {
-          g.save();
-          g.fillStyle = 'rgba(90, 100, 115, .07)';
-          g.fillRect(Math.max(a.left, xn), a.top, a.right - Math.max(a.left, xn), a.bottom - a.top);
-          g.strokeStyle = '#7b8490'; g.setLineDash([4, 4]); g.lineWidth = 1;
-          g.beginPath(); g.moveTo(xn, a.top); g.lineTo(xn, a.bottom); g.stroke();
-          g.setLineDash([]);
-          g.fillStyle = '#5f6670'; g.font = '600 11px system-ui, sans-serif'; g.textAlign = 'left';
-          if (a.right - xn > 70) g.fillText('Prévisions', xn + 6, a.bottom - 8);
-          g.restore();
-        }
-      }
-      (opts.episodes || []).forEach(e => {
-        const x1 = Math.max(a.left, x.getPixelForValue(new Date(e.debut).getTime()));
-        const x2 = Math.min(a.right, x.getPixelForValue(new Date(e.fin).getTime()));
-        if (x2 <= x1) return;
-        const col = GRAVITE[e.gravite] || GRAVITE.aucune;
-        g.save();
-        g.globalAlpha = e.prevision ? 0.55 : 1;
-        g.fillStyle = col.fond;
-        g.fillRect(x1, a.top, Math.max(2, x2 - x1), a.bottom - a.top);
-        g.globalAlpha = 1;
-        g.fillStyle = col.trait;
-        if (e.prevision) { for (let xx = x1; xx < x2; xx += 6) g.fillRect(xx, a.top, Math.min(3, x2 - xx), 4); }
-        else g.fillRect(x1, a.top, Math.max(2, x2 - x1), 4);
-        g.restore();
-      });
-    }
-  };
-
-  function dessinerContam(res) {
+  // Synthèse, frise et explication repliée (affichage commun : maladies-vue.js)
+  function dessinerContam(res, info) {
     contamChart?.destroy();
     contamChart = null;
     const episodes = res.episodes || [];
     const prevus = res.previsions || [];
+    const avecPrev = res.previsionsSource !== undefined;
+    const sansCapteur = res.capteur === false;
     const tousEp = [...episodes, ...prevus];
-    const maintenant = Date.now();
-    const debut = jourMs(res.biofix);
-    const finMesure = jourMs(res.fin) + 86400000;
-    const dernierJourPrevu = (res.pluiePrevue || []).reduce((m, p) => (p.jour > m ? p.jour : m), res.fin);
-    const fin = Math.max(finMesure, jourMs(dernierJourPrevu) + 86400000);
-    const pluie = (res.pluie || []).map(p => ({ x: jourMs(p.jour) + 43200000, y: Number(p.mm) }));
-    const pluiePrevue = (res.pluiePrevue || []).map(p => ({ x: jourMs(p.jour) + 43200000, y: Number(p.mm) }));
-    const parJour = new Map();
-    [...pluie, ...pluiePrevue].forEach(p => parJour.set(p.x, (parJour.get(p.x) || 0) + p.y));
-    const ymax = Math.ceil(Math.max(5, ...parJour.values()) * 1.15 / 5) * 5;
-    const tous = tousEp.map(e => ({ x: (new Date(e.debut).getTime() + new Date(e.fin).getTime()) / 2, y: ymax * 0.93, e }));
-    const jours = Math.round((fin - debut) / 86400000);
-    const pas = jours > 120 ? 14 : jours > 50 ? 7 : jours > 20 ? 3 : 1;
-    contamChart = new window.Chart(byId('contamChart'), {
-      data: {
-        datasets: [
-          { type: 'bar', label: 'Pluie (mm)', data: pluie, backgroundColor: COLORS.rain, borderRadius: 2, barThickness: 'flex', maxBarThickness: 10, order: 2, stack: 'pluie' },
-          { type: 'scatter', label: 'Contamination', data: tous, pointRadius: tous.map(t => (t.e.gravite === 'aucune' ? 3 : 7)), pointHoverRadius: 9, pointStyle: 'triangle', rotation: 180,
-            backgroundColor: tous.map(t => (t.e.prevision ? '#fff' : (GRAVITE[t.e.gravite] || GRAVITE.aucune).trait)),
-            borderColor: tous.map(t => (t.e.prevision ? (GRAVITE[t.e.gravite] || GRAVITE.aucune).trait : '#fff')),
-            borderWidth: tous.map(t => (t.e.prevision ? 2 : 1)), order: 1 },
-          { type: 'bar', label: 'Pluie prévue (mm)', data: pluiePrevue, backgroundColor: 'rgba(59, 138, 217, .35)', borderColor: COLORS.rain, borderWidth: 1, borderRadius: 2, barThickness: 'flex', maxBarThickness: 10, order: 2, stack: 'pluie' }
-        ]
-      },
-      options: {
-        responsive: true, maintainAspectRatio: false, animation: false,
-        interaction: { mode: 'nearest', intersect: false, axis: 'x' },
-        plugins: {
-          legend: { display: false },
-          tavBandes: { episodes: tousEp, maintenant: pluiePrevue.length || prevus.length ? maintenant : null },
-          tooltip: {
-            filter: item => item.datasetIndex === 1 || item.parsed.y > 0,
-            callbacks: {
-              title: items => {
-                const it = items[0];
-                if (it.datasetIndex === 1) return `${quand(it.raw.e.debut)} → ${quand(it.raw.e.fin)}`;
-                return new Date(it.raw.x).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
-              },
-              label: it => {
-                if (it.datasetIndex === 0) return `Pluie mesurée : ${nombre(it.raw.y)} mm`;
-                if (it.datasetIndex === 2) return `Pluie prévue : ${nombre(Math.round(it.raw.y * 10) / 10)} mm`;
-                const e = it.raw.e;
-                return [
-                  e.prevision ? `Prévision : ${e.gravite === 'aucune' ? 'humide, sans contamination' : `contamination ${(GRAVITE[e.gravite]).label.toLowerCase()} possible`}`
-                    : `Contamination : ${(GRAVITE[e.gravite] || GRAVITE.aucune).label}${e.en_cours ? ' (période en cours)' : ''}`,
-                  `Humectation : ${e.heures_humides} h à ${e.t_moy === null ? '—' : `${nombre(e.t_moy)} °C`}`,
-                  `Pluie de la période : ${nombre(e.pluie)} mm`,
-                  ...(e.taches_vers ? [`Taches attendues vers le ${formatDate(e.taches_vers)}`] : [])
-                ];
-              }
-            }
-          }
-        },
-        scales: {
-          x: {
-            type: 'linear', min: debut, max: fin, grid: { color: '#eef0f3' },
-            afterBuildTicks: axis => {
-              const ticks = [];
-              for (let t = debut; t <= fin; t += pas * 86400000) ticks.push({ value: t });
-              axis.ticks = ticks;
-            },
-            ticks: { color: '#4b5058', maxRotation: 0, autoSkip: true, callback: v => { const d = new Date(v); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`; } }
-          },
-          y: { stacked: true, min: 0, max: ymax, grid: { color: '#eef0f3' }, ticks: { color: '#4b5058' }, title: { display: true, text: 'pluie (mm/jour)', color: '#4b5058' } }
-        }
-      },
-      plugins: [bandesPlugin]
-    });
+
+    // Tuiles
+    const risques = prevus.filter(e => e.gravite !== 'aucune').sort((a, b) => RANG[b.gravite] - RANG[a.gravite] || a.debut.localeCompare(b.debut));
+    const pire = risques[0];
+    const tuilePrev = !avecPrev
+      ? { titre: '7 prochains jours', valeur: 'Suivi terminé', detail: `Saison close le ${formatDate(res.fin)}`, teinte: 'aucun' }
+      : res.previsionsErreur ? { titre: '7 prochains jours', valeur: 'Prévisions indisponibles', detail: 'Réessayez plus tard', teinte: 'aucun' }
+        : pire ? { titre: '7 prochains jours', valeur: `Contamination ${GRAVITE[pire.gravite].label.toLowerCase()} possible`, detail: `${quand(pire.debut)}${risques.length > 1 ? ` · ${plur(risques.length - 1, 'autre période', 'autres périodes')}` : ''}`, teinte: GRAVITE[pire.gravite].teinte }
+          : { titre: '7 prochains jours', valeur: 'Pas de contamination prévue', detail: `Prévisions ${res.previsionsSource}`, teinte: 'ok' };
     const n = g => episodes.filter(e => e.gravite === g).length;
+    const tuileSaison = sansCapteur
+      ? { titre: 'Depuis le biofix', valeur: 'Pas de calcul', detail: 'Station sans capteur d’humectation' }
+      : { titre: 'Depuis le biofix', valeurHtml: episodes.some(e => e.gravite !== 'aucune')
+        ? htmlCompteurs([{ n: n('grave'), label: n('grave') > 1 ? 'graves' : 'grave', teinte: 'fort' }, { n: n('moyenne'), label: n('moyenne') > 1 ? 'moyennes' : 'moyenne', teinte: 'moyen' }, { n: n('legere'), label: n('legere') > 1 ? 'légères' : 'légère', teinte: 'faible' }])
+        : 'Aucune contamination', detail: `Biofix le ${formatDate(res.biofix)}` };
     const derniere = [...episodes].reverse().find(e => e.gravite !== 'aucune');
-    const risques = prevus.filter(e => e.gravite !== 'aucune');
-    const prevTexte = res.previsionsSource === undefined ? ''
-      : res.previsionsErreur ? ` Prévisions indisponibles (${res.previsionsErreur}).`
-        : risques.length
-          ? ` Prévisions à 7 jours : ${risques.map(e => `${(GRAVITE[e.gravite]).label.toLowerCase()} possible le ${quand(e.debut)}`).join(', ')}.`
-          : ' Prévisions à 7 jours : pas de contamination annoncée.';
-    byId('contamResume').textContent = (res.capteur === false ? 'Mesures passées : pas de calcul (station sans capteur d’humectation).'
-      : episodes.length
-      ? `Depuis le biofix : ${n('grave')} grave${n('grave') > 1 ? 's' : ''}, ${n('moyenne')} moyenne${n('moyenne') > 1 ? 's' : ''}, ${n('legere')} légère${n('legere') > 1 ? 's' : ''}.${derniere ? ` Dernière : ${(GRAVITE[derniere.gravite]).label.toLowerCase()}, le ${quand(derniere.debut)}${derniere.en_cours ? ' (en cours)' : ''}.` : ''}`
-      : 'Aucune période humide avec pluie depuis le biofix.') + prevTexte + (tousEp.length ? ' Touchez un triangle pour le détail.' : '');
+    const tuileDerniere = derniere
+      ? { titre: 'Dernière contamination', valeur: `${GRAVITE[derniere.gravite].label} · ${jourLong(new Date(derniere.debut).getTime())}`, detail: derniere.en_cours ? 'Période humide en cours' : derniere.taches_vers ? `Taches attendues vers le ${formatDate(derniere.taches_vers)}` : '', teinte: GRAVITE[derniere.gravite].teinte }
+      : { titre: 'Dernière contamination', valeur: sansCapteur ? '—' : 'Aucune', detail: sansCapteur ? '' : 'depuis le biofix' };
+    byId('contamTuiles').innerHTML = htmlTuiles([tuilePrev, tuileSaison, tuileDerniere]);
+    byId('contamLegende').innerHTML = htmlLegende(['grave', 'moyenne', 'legere', 'aucune'].map(g => ({ label: g === 'aucune' ? 'Humide sans contamination' : GRAVITE[g].label, teinte: GRAVITE[g].teinte })), avecPrev);
+
+    // Frise
+    const debut = jourMs(res.biofix);
+    const dernierPrevu = (res.pluiePrevue || []).reduce((m, p) => (p.jour > m ? p.jour : m), res.fin);
+    const fin = Math.max(jourMs(res.fin), jourMs(dernierPrevu)) + 86400000;
+    const periodes = tousEp.map(e => ({
+      debutMs: new Date(e.debut).getTime(), finMs: new Date(e.fin).getTime(), prevision: Boolean(e.prevision),
+      teinte: GRAVITE[e.gravite]?.teinte || 'aucun', etiquette: e.gravite === 'aucune' ? '' : GRAVITE[e.gravite].label,
+      titre: `${e.prevision ? 'Prévision · ' : ''}${e.gravite === 'aucune' ? 'Humide, sans contamination' : `Contamination ${GRAVITE[e.gravite].label.toLowerCase()}${e.prevision ? ' possible' : ''}`}${e.en_cours ? ' (en cours)' : ''}`,
+      lignes: [
+        `${quand(e.debut)} → ${quand(e.fin)}`,
+        `Feuillage mouillé ${e.heures_humides} h à ${e.t_moy === null ? '—' : `${nombre(e.t_moy)} °C`}`,
+        `Pluie : ${nombre(e.pluie)} mm`,
+        ...(e.taches_vers ? [`Taches attendues vers le ${formatDate(e.taches_vers)}`] : [])
+      ]
+    }));
+    contamChart = dessinerFrise(byId('contamChart'), {
+      debut, fin, periodes, pluie: res.pluie, pluiePrevue: res.pluiePrevue,
+      maintenant: avecPrev && !res.previsionsErreur ? Date.now() : null, titreFrise: 'Tavelure'
+    });
+
+    // Explication (repliée)
+    byId('contamInfo').innerHTML = htmlInfo('Comment lire ce graphique ?', [
+      { titre: 'Période', texte: `Du biofix, le ${formatDate(res.biofix)} (stade 7 des périthèces : les spores sont prêtes à être projetées), au ${formatDate(res.fin)}${avecPrev ? ', puis les 7 prochains jours (zone bleutée à droite de la ligne « Aujourd’hui »)' : ''}.` },
+      { titre: 'Lecture', texte: 'En haut, chaque bloc est une période où le feuillage est resté mouillé. Sa couleur donne la gravité de la contamination ; hachuré, c’est une prévision. En bas, la pluie de chaque jour. Touchez un bloc pour voir la durée, la température et la date d’apparition des taches.' },
+      { titre: 'Données', texte: info.donnees },
+      { titre: 'Méthode', texte: 'Table de Mills révisée (MacHardy et Gadoury 1989 ; Stensvand et al. 1997) : il y a contamination quand le feuillage reste mouillé assez longtemps pour la température moyenne. Deux périodes humides séparées par moins de 8 h sèches n’en font qu’une ; il faut au moins 0,2 mm de pluie pour libérer les spores.' },
+      { titre: 'À savoir', texte: 'Le biofix est saisi par l’équipe SudExpé dans Suivi SudExpé > Tavelure. À comparer avec RIMpro et avec vos observations au verger.' }
+    ]);
   }
 
   // ---- Calcul pour un lieu : météo Open-Meteo (même méthode que supabase/tavelure_contaminations.sql)
@@ -367,7 +302,6 @@ export async function mount(root, ctx) {
     const cle = byId('contamStation').value || '';
     const vide = msg => { byId('contamGraphe').classList.add('hidden'); byId('contamVide').textContent = msg; byId('contamVide').classList.remove('hidden'); contamChart?.destroy(); contamChart = null; };
     if (!cle) return vide('Choisissez une station ou un lieu.');
-    const methode = 'selon la table de Mills révisée (MacHardy et Gadoury 1989, Stensvand et al. 1997). À comparer avec RIMpro.';
     let data;
     let note;
     if (cle.startsWith('st:')) {
@@ -379,13 +313,12 @@ export async function mount(root, ctx) {
       if (data?.biofix && st) await previsionsStation(st, data);
       if (ctx.scope.disposed || byId('contamStation').value !== cle) return;
       if (data?.biofix && data.capteur === false && !data.previsionsSource) {
-        byId('contamNote').textContent = '';
         return vide('Cette station n’a pas de capteur d’humectation du feuillage : le calcul n’est pas possible avec ses mesures. Choisissez plutôt le lieu de la parcelle (données Open-Meteo).');
       }
       note = data?.capteur === false
-        ? 'Cette station n’a pas de capteur d’humectation du feuillage : pas de calcul sur ses mesures passées (choisissez le lieu de la parcelle pour un calcul Open-Meteo). SAM calcule les risques à venir : durée d’humectation et température,'
-        : 'SAM calcule d’après les mesures de la station si les conditions d’une contamination ont été réunies : durée d’humectation (capteur d’humectation du feuillage ou pluie) et température,';
-      if (data?.previsionsSource) note = `${note.slice(0, -1)} ; pour les 7 prochains jours, d’après les prévisions Open-Meteo de ${data.previsionsSource} (probabilité d’humectation ≥ ${HUMECT_SEUIL} % ou pluie),`;
+        ? `Station ${st?.nom || ''} : pas de capteur d’humectation du feuillage, donc pas de calcul sur ses mesures passées (choisissez le lieu de la parcelle pour un calcul Open-Meteo).`
+        : `Mesures de la station ${st?.nom || ''} : feuillage mouillé quand le capteur d’humectation dépasse ${HUMECT_SEUIL} % ou qu’il pleut.`;
+      if (data?.previsionsSource) note += ` Pour les 7 prochains jours : prévisions Open-Meteo de ${data.previsionsSource}.`;
     } else {
       const lieu = lieuxProposes().find(p => `lieu:${p.id}` === cle);
       if (!lieu) return vide('Lieu introuvable.');
@@ -395,16 +328,14 @@ export async function mount(root, ctx) {
         return vide(`Données Open-Meteo indisponibles : ${e.message}`);
       }
       if (ctx.scope.disposed || byId('contamStation').value !== cle) return;
-      note = `Pour ${placeLabel(lieu)}, SAM calcule d’après les données horaires Open-Meteo (modèles météo, pas de mesure sur place ; prévisions pour les 7 prochains jours) si les conditions d’une contamination ont été réunies : durée d’humectation (probabilité d’humectation du feuillage ≥ ${HUMECT_SEUIL} % ou pluie) et température,`;
+      note = `${placeLabel(lieu)} : données heure par heure d’Open-Meteo (modèles météo, pas de mesure sur place), passé et prévisions. Feuillage mouillé quand la probabilité d’humectation dépasse ${HUMECT_SEUIL} % ou qu’il pleut.`;
     }
     if (!data?.biofix) {
-      byId('contamNote').textContent = '';
       return vide('Le calcul démarrera au biofix : renseignez la date du stade 7 des périthèces (spores prêtes à être projetées) dans le tableau des stades ci-dessous.');
     }
-    byId('contamNote').textContent = `Du biofix (stade 7 le ${formatDate(data.biofix)}) au ${formatDate(data.fin)}. ${note} ${methode}`;
     byId('contamVide').classList.add('hidden');
     byId('contamGraphe').classList.remove('hidden');
-    dessinerContam(data);
+    dessinerContam(data, { donnees: note });
   }
 
   function choisirLieu(lieu) {

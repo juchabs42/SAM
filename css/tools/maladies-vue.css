@@ -1,0 +1,46 @@
+/* Modèles maladies (tavelure, Colletotrichum) : tuiles de synthèse, frise des risques, explication repliée */
+.tool-tavelure .mal-tuiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 4px 0 18px; }
+.tool-tavelure .mal-tuile {
+  display: grid; align-content: start; gap: 4px; padding: 14px 16px; min-height: 92px;
+  border: 1px solid var(--sam-line, #e5e7eb); border-radius: 12px; background: var(--sam-bg-soft, #f7f7f9);
+}
+.tool-tavelure .mal-tuile.is-colore { background: var(--mal-fond); border-color: transparent; box-shadow: inset 4px 0 0 var(--mal-trait); }
+.tool-tavelure .mal-tuile-titre { font-size: .74rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--sam-muted, #6b717b); }
+.tool-tavelure .mal-tuile.is-colore .mal-tuile-titre { color: var(--mal-texte); opacity: .8; }
+.tool-tavelure .mal-tuile-valeur { font-size: 1.12rem; line-height: 1.3; font-weight: 750; color: var(--sam-ink, #1e2126); }
+.tool-tavelure .mal-tuile.is-colore .mal-tuile-valeur { color: var(--mal-texte); }
+.tool-tavelure .mal-tuile-detail { font-size: .86rem; color: var(--sam-ink-2, #3a3f47); }
+.tool-tavelure .mal-compteurs { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.tool-tavelure .mal-compteur { display: inline-flex; align-items: baseline; gap: 5px; font-size: .95rem; font-weight: 600; color: var(--sam-ink-2, #3a3f47); }
+.tool-tavelure .mal-compteur::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--mal-trait); align-self: center; }
+.tool-tavelure .mal-compteur b { font-size: 1.25rem; font-weight: 800; color: var(--sam-ink, #1e2126); }
+
+.tool-tavelure .mal-legende { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 6px; font-size: .82rem; font-weight: 500; color: var(--sam-ink-2, #3a3f47); }
+.tool-tavelure .mal-legende span { display: inline-flex; align-items: center; gap: 7px; }
+.tool-tavelure .mal-legende i { width: 18px; height: 10px; border-radius: 5px; display: inline-block; }
+.tool-tavelure .mal-legende i.is-prevision { background: repeating-linear-gradient(135deg, #7b8490 0 2px, #fff 2px 5px); border: 1.5px solid #7b8490; }
+.tool-tavelure .mal-legende i.is-pluie { width: 8px; height: 14px; border-radius: 2px; background: #3b82c4; }
+
+.tool-tavelure .mal-chart { position: relative; height: 340px; }
+
+.tool-tavelure .mal-info { margin-top: 14px; border: 1px solid var(--sam-line, #e5e7eb); border-radius: 12px; background: #fff; }
+.tool-tavelure .mal-info summary {
+  display: flex; align-items: center; gap: 10px; padding: 12px 16px; cursor: pointer; list-style: none;
+  font-weight: 650; font-size: .92rem; color: var(--sam-ink, #1e2126);
+}
+.tool-tavelure .mal-info summary::-webkit-details-marker { display: none; }
+.tool-tavelure .mal-info summary::after { content: ''; margin-left: auto; width: 8px; height: 8px; border-right: 2px solid #7b8490; border-bottom: 2px solid #7b8490; transform: rotate(45deg); transition: transform .15s; }
+.tool-tavelure .mal-info[open] summary::after { transform: rotate(-135deg); }
+.tool-tavelure .mal-info-i { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #e3eefa; color: #2b79c2; font: italic 700 .8rem Georgia, serif; flex: none; }
+.tool-tavelure .mal-info dl { display: grid; grid-template-columns: 150px 1fr; gap: 10px 18px; margin: 0; padding: 4px 16px 16px; border-top: 1px solid var(--sam-line-2, #eef0f3); padding-top: 14px; }
+.tool-tavelure .mal-info dt { font-size: .8rem; font-weight: 700; color: var(--sam-muted, #6b717b); text-transform: uppercase; letter-spacing: .03em; padding-top: 2px; }
+.tool-tavelure .mal-info dd { margin: 0; font-size: .9rem; line-height: 1.5; color: var(--sam-ink-2, #3a3f47); }
+.tool-tavelure .mal-formule { display: block; margin: 6px 0; padding: 8px 12px; border-radius: 8px; background: var(--sam-bg-soft, #f7f7f9); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .86rem; overflow-x: auto; white-space: nowrap; }
+
+@media (max-width: 760px) {
+  .tool-tavelure .mal-tuiles { grid-template-columns: 1fr; gap: 8px; }
+  .tool-tavelure .mal-tuile { min-height: 0; padding: 11px 14px; }
+  .tool-tavelure .mal-chart { height: 280px; }
+  .tool-tavelure .mal-info dl { grid-template-columns: 1fr; gap: 2px; }
+  .tool-tavelure .mal-info dd { margin-bottom: 10px; }
+}
