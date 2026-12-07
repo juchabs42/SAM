@@ -549,16 +549,9 @@ export async function mount(root, ctx) {
       }
     }
     if (shown('t1') && shown('hyg1')) {
-      const hint = 'Température d’un thermomètre mouillé, calculée avec la température et l’humidité de l’air. Un végétal mouillé (rosée, pluie, aspersion) descend jusqu’à cette température : c’est la référence pour démarrer et arrêter l’aspersion antigel.';
       specs.push(base.mode === 'hourly'
-        ? lineSpec('humide', 'Température humide', '°C', [
-          { label: 'Température humide (°C)', data: series(base, it => tempHumide(it.row?.t ?? null, it.row?.hr ?? null)), color: COLORS.humide, width: 2.2 },
-          { label: 'Température de l’air (°C)', data: series(base, it => it.row?.t ?? null), color: COLORS.tsec, width: 1.4 }
-        ], { hint })
-        : lineSpec('humide', 'Température humide', '°C', [
-          { label: 'T humide min (°C)', data: series(base, d => d.twmin), color: COLORS.humide, width: 2.2 },
-          { label: 'T min de l’air (°C)', data: series(base, d => d.tmin), color: COLORS.tsec, width: 1.4 }
-        ], { hint: `${hint} Une valeur par jour : le minimum.` }));
+        ? lineSpec('humide', 'Température humide', '°C', [{ label: 'Température humide (°C)', data: series(base, it => tempHumide(it.row?.t ?? null, it.row?.hr ?? null)), color: COLORS.humide, width: 2.2 }])
+        : lineSpec('humide', 'Température humide', '°C', [{ label: 'T humide min (°C)', data: series(base, d => d.twmin), color: COLORS.humide, width: 2.2 }]));
     }
     // La pluviométrie n'est tracée que dans l'onglet Météo.
     if (shown('pluv')) specs.push(rainSpec('rain', base));
