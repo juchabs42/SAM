@@ -117,7 +117,7 @@ export async function mount(root, ctx) {
     // Explication (repliée)
     byId('contamInfo').innerHTML = htmlInfo('Comment lire ce graphique ?', [
       { titre: 'Période', texte: `Du biofix, le ${formatDate(res.biofix)} (stade 7 des périthèces : les spores sont prêtes à être projetées), au ${formatDate(res.fin)}${avecPrev ? ', puis les 7 prochains jours (zone bleutée à droite de la ligne « Aujourd’hui »)' : ''}.` },
-      { titre: 'Lecture', texte: 'En haut, chaque bloc est une période où le feuillage est resté mouillé. Sa couleur donne la gravité de la contamination ; hachuré, c’est une prévision. En bas, la pluie de chaque jour. Touchez un bloc pour voir la durée, la température et la date d’apparition des taches.' },
+      { titre: 'Lecture', texte: 'En haut, chaque bloc est une période où le feuillage est resté mouillé. Sa couleur donne la gravité de la contamination ; hachuré, c’est une prévision. En bas, la pluie de chaque jour. Touchez un bloc pour voir la durée, la température et la date d’apparition des taches. Glissez sur le graphique pour zoomer, double-cliquez pour revenir.' },
       { titre: 'Données', texte: info.donnees },
       { titre: 'Méthode', texte: 'Table de Mills révisée (MacHardy et Gadoury 1989 ; Stensvand et al. 1997) : il y a contamination quand le feuillage reste mouillé assez longtemps pour la température moyenne. Deux périodes humides séparées par moins de 8 h sèches n’en font qu’une ; il faut au moins 0,2 mm de pluie pour libérer les spores.' },
       { titre: 'À savoir', texte: 'Le biofix est saisi par l’équipe SudExpé dans Suivi SudExpé > Tavelure. À comparer avec RIMpro et avec vos observations au verger.' }

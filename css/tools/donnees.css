@@ -240,3 +240,6 @@
 .tool-donnees .don-group-swatch { flex: none; width: 12px; height: 12px; border-radius: 3px; }
 .tool-donnees .don-group .don-hint { margin: 10px 0 0; }
 .tool-donnees .don-group-view { display: grid; gap: 16px; }
+/* Station sans RIMpro : pas d'onglet Maladies / ravageurs */
+.tool-donnees .don-view-tab[hidden] { display: none; }
+.tool-donnees .don-views:has(.don-view-tab[hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 507px; }

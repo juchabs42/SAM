@@ -11,8 +11,8 @@ const mobile = () => window.matchMedia('(max-width: 1100px)').matches;
 const OUTILS = [
   { id: 'indicateurs', title: 'Indicateurs agroclimatiques', text: 'Prévisions météo et indicateurs pour un lieu : pluie, températures, humidité, vent, évapotranspiration (ET0), déficit de pression de vapeur (DPV), indice de contrainte. Pour préparer la semaine.' },
   { id: 'irrigation', title: 'Irrigation', text: 'Deux onglets : Programmation, une estimation des besoins en eau de la culture pour les jours à venir d’après les prévisions météo ; Bilan, le suivi de l’eau du sol de vos parcelles jour après jour (vos parcelles ne sont visibles que par vous).' },
-  { id: 'maladies', title: 'Modèles maladies', text: 'Les contaminations de tavelure calculées depuis le biofix avec la table de Mills, pour une station ou un lieu, avec les prévisions à 7 jours, et le modèle Colletotrichum (en test).' },
-  { id: 'suivi', title: 'Suivi SudExpé', text: 'Les observations de l’équipe SudExpé : stades phénologiques des vergers, tavelure (périthèces, projections de spores et pluie) et captures des pièges.' }
+  { id: 'maladies', title: 'Modèles maladies', text: 'Les contaminations de tavelure calculées depuis le biofix avec la table de Mills, pour une station ou un lieu, avec les prévisions à 7 jours, et le risque Colletotrichum.' },
+  { id: 'suivi', title: 'Suivi SudExpé', text: 'Les observations de l’équipe SudExpé : stades phénologiques des vergers, captures des pièges et tavelure (périthèces, projections de spores et pluie).' }
 ];
 
 /** Étapes pour le compte connecté. */

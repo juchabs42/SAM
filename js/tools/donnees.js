@@ -1134,6 +1134,10 @@ export async function mount(root, ctx) {
   }
 
   function renderView() {
+    // Onglet Maladies / ravageurs seulement pour les stations équipées de RIMpro
+    const avecRimpro = Boolean((selected()?.rimpro_id || '').trim());
+    root.querySelectorAll('.don-view-tab[data-view="maladies"]').forEach(tab => { tab.hidden = !avecRimpro; });
+    if (view === 'maladies' && !avecRimpro) view = 'meteo';
     root.querySelectorAll('.don-view-tab').forEach(tab => {
       const on = tab.dataset.view === view;
       tab.classList.toggle('is-active', on);

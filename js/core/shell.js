@@ -11,7 +11,7 @@ import { startTour, maybeStartTour } from './visite.js';
 import { stationStore, stationState, stationToWatch, GROUP_MAX } from './stations.js';
 import { storage, debounce, escapeHtml, formatDateShort, loadScript, loadCss, VENDOR, isISODate, todayISO } from './util.js';
 
-const APP_VERSION = '2026-12-07.3';
+const APP_VERSION = '2026-12-08.1';
 
 export const TOOLS = [
   { id: 'indicateurs', title: 'SAM Indicateurs agroclimatiques', tab: 'Indicateurs', icon: 'toolIndicateurs' },
@@ -19,7 +19,7 @@ export const TOOLS = [
   // « Bilan irrigation » : remplace définitivement l'ancien Bilan hydrique (anciens liens #/bilan redirigés).
   { id: 'pilotage', title: 'SAM Bilan irrigation', tab: 'Bilan', icon: 'toolBilan' },
   { id: 'maladies', title: 'SAM Modèles maladies', tab: 'Tavelure (Mills)', icon: 'toolTavelure' },
-  { id: 'colletotrichum', title: 'SAM Colletotrichum', tab: 'Colletotrichum (test)', icon: 'toolTavelure', test: true },
+  { id: 'colletotrichum', title: 'SAM Colletotrichum', tab: 'Colletotrichum', icon: 'toolTavelure' },
   { id: 'phenologie', title: 'SAM Suivi phénologique', tab: 'Phénologie', icon: 'toolPheno', admin: true },
   { id: 'tavelure', title: 'SAM Tavelure', tab: 'Tavelure', icon: 'toolTavelure', admin: true },
   { id: 'piegeage', title: 'SAM Piégeage', tab: 'Piégeage', icon: 'toolPiegeage', admin: true }
@@ -30,7 +30,7 @@ const GROUPS = [
   { id: 'indicateurs', card: 'Indicateurs <br>agro&shy;clima&shy;tiques', img: 'indicateurs', tools: ['indicateurs'] },
   { id: 'irrigation', card: 'Irrigation', img: 'irrigation', tools: ['irrigation', 'pilotage'] },
   { id: 'maladies', card: 'Modèles <br>maladies', img: 'tavelure', tools: ['maladies', 'colletotrichum'] },
-  { id: 'suivi', card: 'Suivi <br>SudExpé', img: 'phenologie', tools: ['phenologie', 'tavelure', 'piegeage'] }
+  { id: 'suivi', card: 'Suivi <br>SudExpé', img: 'suivi', tools: ['phenologie', 'piegeage', 'tavelure'] }
 ];
 const groupOf = toolId => GROUPS.find(g => g.tools.includes(toolId)) || null;
 // Rubriques hors « Outils SAM » : pas de cartes d'outils.

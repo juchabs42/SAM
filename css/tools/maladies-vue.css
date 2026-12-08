@@ -44,3 +44,8 @@
   .tool-tavelure .mal-info dl { grid-template-columns: 1fr; gap: 2px; }
   .tool-tavelure .mal-info dd { margin-bottom: 10px; }
 }
+.tool-tavelure .mal-table { width: auto; margin: 8px 0; border-collapse: collapse; font-size: .85rem; }
+.tool-tavelure .mal-table th, .tool-tavelure .mal-table td { padding: 5px 12px; border: 1px solid var(--sam-line, #e5e7eb); text-align: center; }
+.tool-tavelure .mal-table th { background: var(--sam-bg-soft, #f7f7f9); font-weight: 650; }
+.tool-tavelure .mal-table td:first-child { text-align: left; font-weight: 600; }
+.tool-tavelure .mal-table th { text-transform: none; letter-spacing: 0; color: var(--sam-ink-2, #3a3f47); }

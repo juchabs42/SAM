@@ -1,10 +1,12 @@
-// SAM Modèles maladies — Colletotrichum (EN TEST).
-// Modèle publié et libre (tache foliaire du pommier, « Epidemiology of apple leaf spot », Fitopatologia Brasileira) :
-//   Y = 0,00145 · (T − 13)^1,78 · (34,01 − T)^1,09 · 25 / (1 + 14 · e^(−0,137 · W))
-//   Y : sévérité prédite (%), T : température moyenne pendant l'humectation (°C), W : durée d'humectation (h).
+// SAM Modèles maladies — Colletotrichum (tache foliaire de Glomerella, pommier).
+// 1) Périodes humides commencées par la pluie (≥ 0,2 mm ; coupures de moins de 5 h sèches ignorées).
+// 2) Valeur de sévérité de chaque période (VDS, 0 à 2 par pas de 0,5) selon sa durée et sa température
+//    moyenne : table de Katsurayama et Boneti (Epagri, 2006), système d'avertissement de la tache de Gala.
+// 3) Chaque jour, somme des VDS des 3 derniers jours (SVDS) : 0,5 à 2 = attention, ≥ 2,5 = période critique.
+// Sévérité estimée de chaque période, pour le détail : Crusius et al. (Fitopatologia Brasileira, 2002)
+//   Y = 0,00145 · (T − 13)^1,78 · (34,01 − T)^1,09 · 25 / (1 + 14 · e^(−0,137 · W)).
 // Humectation : station = capteur d'humectation (≥ 50 %) ou pluie ; lieu = probabilité d'humectation
 // Open-Meteo (≥ 50 %) ou pluie. Pas d'humectation estimée à partir de l'humidité de l'air.
-// Seuils de risque PROVISOIRES (à caler avec les observations) : voir CLASSES.
 import { todayISO, addDaysISO, storage, loadCss } from '../core/util.js';
 import { places, searchPlaces, locateMe, placeLabel } from '../core/places.js';
 import { dessinerFrise, htmlTuiles, htmlCompteurs, htmlLegende, htmlInfo, jourLong, quand as quandVue } from './maladies-vue.js';
@@ -12,13 +14,20 @@ import { dessinerFrise, htmlTuiles, htmlCompteurs, htmlLegende, htmlInfo, jourLo
 const HUMECT_SEUIL = 50;
 const COUPURE_MAX = 4; // heures sèches qui n'interrompent pas une période humide
 const JOURS_PREVISION = 7;
-const CLASSES = [
-  { id: 'fort', teinte: 'fort', court: 'Fort', min: 15, label: 'Risque fort', fond: 'rgba(200, 30, 36, .28)', trait: '#a8141f' },
-  { id: 'moyen', teinte: 'moyen', court: 'Moyen', min: 5, label: 'Risque moyen', fond: 'rgba(230, 126, 0, .26)', trait: '#a86d00' },
-  { id: 'faible', teinte: 'faible', court: 'Faible', min: 2, label: 'Risque faible', fond: 'rgba(240, 200, 0, .30)', trait: '#8a7000' },
-  { id: 'aucun', teinte: 'aucun', court: '', min: -1, label: 'Humide, pas de risque', fond: 'rgba(120, 128, 140, .16)', trait: '#6b7280' }
-];
-const classe = y => CLASSES.find(c => y >= c.min);
+// Niveaux d'alerte du jour (somme des 3 derniers jours)
+const NIVEAUX = {
+  critique: { label: 'Période critique', court: 'Critique', teinte: 'fort', rang: 2 },
+  attention: { label: 'Attention', court: 'Attention', teinte: 'moyen', rang: 1 },
+  aucun: { label: 'Pas de risque', court: '', teinte: 'ok', rang: 0 }
+};
+const niveauDe = svds => (svds >= 2.5 ? 'critique' : svds >= 0.5 ? 'attention' : 'aucun');
+/** Valeur de sévérité d'une période (Katsurayama et Boneti 2006) : durée d'humectation (h) × température moyenne (°C). */
+export function vds(heures, t) {
+  if (t == null || heures < 10 || t < 8) return 0;
+  const col = heures > 20 ? 1 : 0;
+  const ligne = t > 18 ? 3 : t > 15 ? 2 : t > 12 ? 1 : 0;
+  return [[0, 0.5], [0.5, 1], [1, 1.5], [1.5, 2]][ligne][col];
+}
 const formatDate = value => (value ? new Date(`${value}T12:00:00`).toLocaleDateString('fr-FR') : '');
 const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[c]));
 const nombre = v => String(v).replace('.', ',');
@@ -35,7 +44,7 @@ const TEMPLATE = `
 <div class="tool-main">
   <section class="panel" id="colPanel">
     <div class="panel-header">
-      <div><p class="panel-kicker">Colletotrichum · en test</p><h3>Risque d’infection de la saison</h3></div>
+      <div><p class="panel-kicker">Colletotrichum · tache foliaire</p><h3>Risque d’infection de la saison</h3></div>
     </div>
     <div class="tav-contam-filtres">
       <label>Données<select id="colSource"></select></label>
@@ -87,18 +96,17 @@ function meteoPrevision(lieu) {
   return lireHoraire([`https://api.open-meteo.com/v1/forecast?${params}`]);
 }
 
-/** Périodes humides (coupures de moins de COUPURE_MAX h sèches ignorées) et sévérité prédite. */
+/** Périodes humides commencées par la pluie (coupures de moins de COUPURE_MAX + 1 h sèches ignorées), VDS et sévérité estimée. */
 function periodes(heures, debutMs) {
   const maintenant = Date.now();
   const res = [];
   let ep = null;
   let sec = 0;
   const fermer = () => {
-    if (ep && ep.debut >= debutMs) {
+    if (ep && ep.debut >= debutMs && ep.pluie >= 0.2) {
       const t = ep.n ? ep.somme / ep.n : null;
-      const y = severite(t, ep.heures);
-      res.push({ debut: new Date(ep.debut).toISOString(), fin: new Date(ep.fin).toISOString(), heures: ep.heures, pluie: Math.round(ep.pluie * 10) / 10,
-        t: t == null ? null : Math.round(t * 10) / 10, y: Math.round(y * 10) / 10, classe: classe(y).id, prevision: ep.fin > maintenant });
+      res.push({ debut: ep.debut, fin: ep.fin, jour: jourParis(ep.debut), heures: ep.heures, pluie: Math.round(ep.pluie * 10) / 10,
+        t: t == null ? null : Math.round(t * 10) / 10, y: Math.round(severite(t, ep.heures) * 10) / 10, vds: vds(ep.heures, t), prevision: ep.fin > maintenant });
     }
     ep = null; sec = 0;
   };
@@ -111,6 +119,17 @@ function periodes(heures, debutMs) {
   }
   fermer();
   return res;
+}
+/** Niveau d'alerte de chaque jour : somme des VDS du jour et des 2 jours précédents (VDS compté le jour où la période commence). */
+function joursAlerte(liste, debut, fin) {
+  const parJour = new Map();
+  liste.forEach(p => parJour.set(p.jour, Math.max(parJour.get(p.jour) || 0, p.vds)));
+  const jours = [];
+  for (let j = debut; j <= fin; j = addDaysISO(j, 1)) {
+    const svds = [0, 1, 2].reduce((t, k) => t + (parJour.get(addDaysISO(j, -k)) || 0), 0);
+    jours.push({ jour: j, svds, niveau: niveauDe(svds) });
+  }
+  return jours;
 }
 const pluieParJour = (heures, garder) => {
   const m = new Map();
@@ -235,10 +254,12 @@ export async function mount(root, ctx) {
     const passees = mesurees.filter(h => h.ms + 3600000 <= maintenant);
     const futures = prev ? prev.filter(h => h.ms + 3600000 > maintenant) : [];
     const tous = periodes([...(sansCapteur ? [] : passees), ...futures], debutMs);
+    const dernierJour = futures.length ? jourParis(futures[futures.length - 1].ms) : s.fin;
     const res = {
       debut: s.debut, fin: s.fin,
-      periodes: tous.filter(p => !p.prevision),
-      previsions: tous.filter(p => p.prevision),
+      periodes: tous,
+      jours: joursAlerte(tous, s.debut, dernierJour > s.fin ? dernierJour : s.fin),
+      aujourdhui: jourParis(maintenant),
       pluie: pluieParJour(passees, h => { const j = jourParis(h.ms); return j >= s.debut && j <= s.fin; }),
       pluiePrevue: pluieParJour(futures, () => true),
       sansCapteur, prevErreur, lieuPrev
@@ -253,60 +274,77 @@ export async function mount(root, ctx) {
 
   function dessiner(res) {
     chart?.destroy(); chart = null;
-    const tousP = [...res.periodes, ...res.previsions];
-    const cl = id => CLASSES.find(k => k.id === id);
-    const plur = (n, a, b) => (n > 1 ? b : a);
+    const auj = res.aujourdhui;
+    const passes = res.jours.filter(j => j.jour <= auj && j.jour <= res.fin);
+    const avenir = res.jours.filter(j => j.jour > auj);
+    const pire = list => list.reduce((m, j) => (!m || NIVEAUX[j.niveau].rang > NIVEAUX[m.niveau].rang ? j : m), null);
+    const fmtJour = iso => jourLong(new Date(`${iso}T12:00:00`).getTime());
+    const fmt = v => nombre(Math.round(v * 10) / 10);
 
-    // Tuiles
-    const RANG = { fort: 3, moyen: 2, faible: 1, aucun: 0 };
-    const risques = res.previsions.filter(p => p.classe !== 'aucun').sort((a, b) => RANG[b.classe] - RANG[a.classe] || a.debut.localeCompare(b.debut));
-    const pire = risques[0];
+    // Tuiles : aujourd'hui, 7 prochains jours, saison
+    const jAuj = res.jours.find(j => j.jour === auj);
+    const tuileAuj = !res.lieuPrev && !jAuj
+      ? { titre: 'Aujourd’hui', valeur: 'Hors saison', detail: 'Suivi du 1er mai au 31 octobre', teinte: 'aucun' }
+      : res.sansCapteur ? { titre: 'Aujourd’hui', valeur: 'Pas de calcul', detail: 'Station sans capteur d’humectation', teinte: 'aucun' }
+        : { titre: 'Aujourd’hui', valeur: NIVEAUX[jAuj?.niveau || 'aucun'].label, detail: `Somme des 3 derniers jours : ${fmt(jAuj?.svds || 0)}`, teinte: NIVEAUX[jAuj?.niveau || 'aucun'].teinte };
+    const pAvenir = pire(avenir.filter(j => j.niveau !== 'aucun'));
+    const dernierRisque = [...passes].reverse().find(j => j.niveau !== 'aucun');
     const tuilePrev = !res.lieuPrev
-      ? { titre: '7 prochains jours', valeur: 'Hors saison', detail: 'Suivi du 1er mai au 31 octobre', teinte: 'aucun' }
+      ? (dernierRisque && !res.sansCapteur
+        ? { titre: 'Dernier jour à risque', valeur: `${NIVEAUX[dernierRisque.niveau].label} · ${fmtJour(dernierRisque.jour)}`, detail: `Somme des 3 derniers jours : ${fmt(dernierRisque.svds)}`, teinte: NIVEAUX[dernierRisque.niveau].teinte }
+        : { titre: 'Dernier jour à risque', valeur: res.sansCapteur ? '—' : 'Aucun', detail: res.sansCapteur ? '' : 'sur la saison' })
       : res.prevErreur ? { titre: '7 prochains jours', valeur: 'Prévisions indisponibles', detail: 'Réessayez plus tard', teinte: 'aucun' }
-        : pire ? { titre: '7 prochains jours', valeur: `${cl(pire.classe).label} possible`, detail: `${quandVue(pire.debut)}${risques.length > 1 ? ` · ${risques.length - 1} ${plur(risques.length - 1, 'autre période', 'autres périodes')}` : ''}`, teinte: cl(pire.classe).teinte }
+        : pAvenir ? { titre: '7 prochains jours', valeur: `${NIVEAUX[pAvenir.niveau].label} possible`, detail: `À partir du ${fmtJour(avenir.find(j => j.niveau === pAvenir.niveau).jour)}`, teinte: NIVEAUX[pAvenir.niveau].teinte }
           : { titre: '7 prochains jours', valeur: 'Pas de risque prévu', detail: `Prévisions ${placeLabel(res.lieuPrev)}`, teinte: 'ok' };
-    const n = id => res.periodes.filter(p => p.classe === id).length;
+    const nb = niv => passes.filter(j => j.niveau === niv).length;
     const tuileSaison = res.sansCapteur
       ? { titre: `Saison ${res.annee}`, valeur: 'Pas de calcul', detail: 'Station sans capteur d’humectation' }
-      : { titre: `Saison ${res.annee}`, valeurHtml: res.periodes.some(p => p.classe !== 'aucun')
-        ? htmlCompteurs([{ n: n('fort'), label: plur(n('fort'), 'fort', 'forts'), teinte: 'fort' }, { n: n('moyen'), label: plur(n('moyen'), 'moyen', 'moyens'), teinte: 'moyen' }, { n: n('faible'), label: plur(n('faible'), 'faible', 'faibles'), teinte: 'faible' }])
-        : 'Aucun risque', detail: `Du ${formatDate(res.debut)} au ${formatDate(res.fin)}` };
-    const dernier = [...res.periodes].reverse().find(p => p.classe !== 'aucun');
-    const tuileDernier = dernier
-      ? { titre: 'Dernier risque', valeur: `${cl(dernier.classe).court} · ${jourLong(new Date(dernier.debut).getTime())}`, detail: `Feuillage mouillé ${dernier.heures} h à ${dernier.t == null ? '—' : `${nombre(dernier.t)} °C`}`, teinte: cl(dernier.classe).teinte }
-      : { titre: 'Dernier risque', valeur: res.sansCapteur ? '—' : 'Aucun', detail: res.sansCapteur ? '' : 'sur la saison' };
-    byId('colTuiles').innerHTML = htmlTuiles([tuilePrev, tuileSaison, tuileDernier]);
-    byId('colLegende').innerHTML = htmlLegende(CLASSES.map(k => ({ label: k.id === 'aucun' ? 'Humide sans risque' : k.court, teinte: k.teinte })), Boolean(res.lieuPrev));
+      : { titre: `Saison ${res.annee}`, valeurHtml: nb('critique') + nb('attention')
+        ? htmlCompteurs([{ n: nb('critique'), label: nb('critique') > 1 ? 'jours critiques' : 'jour critique', teinte: 'fort' }, { n: nb('attention'), label: nb('attention') > 1 ? 'jours d’attention' : 'jour d’attention', teinte: 'moyen' }])
+        : 'Aucun jour à risque', detail: `Du ${formatDate(res.debut)} au ${formatDate(passes.length ? passes[passes.length - 1].jour : res.fin)}` };
+    byId('colTuiles').innerHTML = htmlTuiles([tuileAuj, tuilePrev, tuileSaison]);
+    byId('colLegende').innerHTML = htmlLegende([{ label: 'Période critique', teinte: 'fort' }, { label: 'Attention', teinte: 'moyen' }], Boolean(res.lieuPrev));
 
-    // Frise
+    // Frise : jours consécutifs de même niveau regroupés (passé et prévisions séparés)
+    const blocs = [];
+    res.jours.forEach(j => {
+      if (j.niveau === 'aucun' || (res.sansCapteur && j.jour <= auj)) return;
+      const prevision = j.jour > auj;
+      const dernier = blocs[blocs.length - 1];
+      if (dernier && dernier.niveau === j.niveau && dernier.prevision === prevision && addDaysISO(dernier.fin, 1) === j.jour) {
+        dernier.fin = j.jour; dernier.max = Math.max(dernier.max, j.svds);
+      } else blocs.push({ niveau: j.niveau, debut: j.jour, fin: j.jour, max: j.svds, prevision });
+    });
+    const periodesDe = b => res.periodes.filter(p => p.vds > 0 && p.jour >= addDaysISO(b.debut, -2) && p.jour <= b.fin);
     const debut = jourMs(res.debut);
-    const dernierPrevu = res.pluiePrevue.reduce((m, p) => (p.jour > m ? p.jour : m), res.fin);
-    const fin = Math.max(jourMs(res.fin), jourMs(dernierPrevu)) + 86400000;
+    const dernierJour = res.jours.length ? res.jours[res.jours.length - 1].jour : res.fin;
     chart = dessinerFrise(byId('colChart'), {
-      debut, fin, pluie: res.pluie, pluiePrevue: res.pluiePrevue, titreFrise: 'Colleto',
+      debut, fin: jourMs(dernierJour) + 86400000, pluie: res.pluie, pluiePrevue: res.pluiePrevue, titreFrise: 'Colleto',
       maintenant: res.lieuPrev && !res.prevErreur ? Date.now() : null,
-      periodes: tousP.map(p => ({
-        debutMs: new Date(p.debut).getTime(), finMs: new Date(p.fin).getTime(), prevision: p.prevision,
-        teinte: cl(p.classe).teinte, etiquette: cl(p.classe).court,
-        titre: `${p.prevision ? 'Prévision · ' : ''}${cl(p.classe).label}${p.prevision && p.classe !== 'aucun' ? ' possible' : ''}`,
+      periodes: blocs.map(b => ({
+        debutMs: jourMs(b.debut), finMs: jourMs(b.fin) + 86400000, prevision: b.prevision,
+        teinte: NIVEAUX[b.niveau].teinte, etiquette: NIVEAUX[b.niveau].court,
+        titre: `${b.prevision ? 'Prévision · ' : ''}${NIVEAUX[b.niveau].label}`,
         lignes: [
-          `${quandVue(p.debut)} → ${quandVue(p.fin)}`,
-          `Feuillage mouillé ${p.heures} h à ${p.t == null ? '—' : `${nombre(p.t)} °C`}`,
-          `Indice de risque : ${nombre(p.y)}`,
-          `Pluie : ${nombre(p.pluie)} mm`
+          b.debut === b.fin ? fmtJour(b.debut) : `Du ${fmtJour(b.debut)} au ${fmtJour(b.fin)}`,
+          `Somme des 3 derniers jours : jusqu’à ${fmt(b.max)}`,
+          ...periodesDe(b).slice(-3).map(p => `${fmtJour(p.jour)} : mouillé ${p.heures} h à ${p.t == null ? '—' : `${nombre(p.t)} °C`} → valeur ${fmt(p.vds)} (sévérité estimée ${nombre(p.y)} %)`)
         ]
       }))
     });
 
     // Explication (repliée)
     byId('colInfo').innerHTML = htmlInfo('Comment lire ce graphique ?', [
-      { titre: 'Modèle en test', texte: 'Les seuils de risque sont provisoires et seront ajustés avec les observations de terrain. Ce calcul ne remplace pas votre conseiller.' },
       { titre: 'Période', texte: `Saison ${res.annee} : du ${formatDate(res.debut)} au ${formatDate(res.fin)}${res.lieuPrev ? ', puis les 7 prochains jours (zone bleutée à droite de la ligne « Aujourd’hui »)' : ''}. Les saisons précédentes se choisissent au-dessus du graphique.` },
-      { titre: 'Lecture', texte: 'En haut, chaque bloc est une période où le feuillage est resté mouillé. Sa couleur donne le niveau de risque ; hachuré, c’est une prévision. En bas, la pluie de chaque jour. Touchez un bloc pour voir la durée, la température et l’indice de risque.' },
+      { titre: 'Lecture', texte: 'En haut, le niveau de risque de chaque jour : orange, attention ; rouge, période critique, où une protection est conseillée. Hachuré, c’est une prévision. En bas, la pluie de chaque jour. Glissez sur le graphique pour zoomer, double-cliquez pour revenir. Touchez un bloc pour le détail.' },
       { titre: 'Données', texte: res.note },
-      { titre: 'Méthode', html: `Pour chaque période humide (les coupures de moins de ${COUPURE_MAX + 1} h sèches sont ignorées), SAM calcule un indice de risque, la sévérité prédite de la maladie :<br><span class="mal-formule">Y = 0,00145 · (T − 13)<sup>1,78</sup> · (34,01 − T)<sup>1,09</sup> · 25 / (1 + 14 · e<sup>−0,137 · W</sup>)</span>T : température moyenne pendant l’humectation (°C) ; W : durée d’humectation (h). Modèle publié et libre (« Epidemiology of apple leaf spot », Fitopatologia Brasileira), utilisé par le CRIIAM Sud.` },
-      { titre: 'Seuils provisoires', texte: 'Faible à partir de 2, moyen à partir de 5, fort à partir de 15. Repère : une infection demande environ 2 h d’humectation à 30 °C et 32 h à 16 °C, soit un indice de 2 à 5.' }
+      { titre: 'Méthode', html: `Chaque période où le feuillage reste mouillé après une pluie (au moins 0,2 mm ; les coupures de moins de ${COUPURE_MAX + 1} h sèches sont ignorées) reçoit une valeur de sévérité selon sa durée et sa température moyenne :
+        <table class="mal-table"><thead><tr><th>Température moyenne</th><th>10 à 20 h mouillé</th><th>plus de 20 h</th></tr></thead>
+        <tbody><tr><td>8 à 12 °C</td><td>0</td><td>0,5</td></tr><tr><td>12 à 15 °C</td><td>0,5</td><td>1</td></tr><tr><td>15 à 18 °C</td><td>1</td><td>1,5</td></tr><tr><td>plus de 18 °C</td><td>1,5</td><td>2</td></tr></tbody></table>
+        Moins de 10 h mouillé ou moins de 8 °C : 0. Chaque jour, SAM additionne les valeurs des 3 derniers jours.` },
+      { titre: 'Seuils', texte: 'Somme de 0,5 à 2 : attention. Somme de 2,5 ou plus : période critique, une protection est conseillée. C’est le système d’avertissement utilisé pour les vergers de Gala du sud du Brésil (Agroalertas, Epagri).' },
+      { titre: 'Repères', html: `L’infection est possible de 14 à 32 °C, avec un optimum vers 24 °C ; il faut environ 2 h de feuillage mouillé à 30 °C et 32 h à 16 °C. Pour chaque période, le détail donne aussi la sévérité estimée :<span class="mal-formule">Y = 0,00145 · (T − 13)<sup>1,78</sup> · (34,01 − T)<sup>1,09</sup> · 25 / (1 + 14 · e<sup>−0,137 · W</sup>)</span>T : température moyenne pendant l’humectation (°C) ; W : durée d’humectation (h).` },
+      { titre: 'Sources', texte: 'Katsurayama et Boneti (Epagri, 2006), système de prévision de la tache foliaire de Gala ; Crusius et al., « Epidemiology of apple leaf spot », Fitopatologia Brasileira (2002).' }
     ]);
   }
 

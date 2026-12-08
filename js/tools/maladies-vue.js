@@ -1,6 +1,8 @@
 // Modèles maladies — affichage commun (tavelure, Colletotrichum) :
 // trois tuiles de synthèse au-dessus du graphique, une frise des risques au-dessus de la pluie,
 // et l'explication du calcul repliée sous le graphique.
+import { enableChartZoom } from '../core/charts.js';
+
 const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[c]));
 const JOUR = 86400000;
 export const jourMs = iso => new Date(`${iso}T00:00:00`).getTime();
@@ -75,8 +77,10 @@ const frise = {
   id: 'malFrise',
   beforeDatasetsDraw(c, _a, o) {
     const { ctx: g, chartArea: a, scales: { x, risque, y } } = c;
-    const xn = o.maintenant ? x.getPixelForValue(o.maintenant) : null;
+    const X = ms => x.getPixelForValue((ms - o.origine) / JOUR);
+    const xn = o.maintenant ? X(o.maintenant) : null;
     g.save();
+    g.beginPath(); g.rect(a.left, a.top - 20, a.right - a.left, a.bottom - a.top + 20); g.clip();
     // Zone des prévisions
     if (xn != null && xn < a.right) {
       g.fillStyle = 'rgba(43, 121, 194, .06)';
@@ -89,8 +93,8 @@ const frise = {
     const hLane = Math.min(26, risque.bottom - risque.top - 12);
     const yLane = (risque.top + risque.bottom) / 2 - hLane / 2;
     (o.periodes || []).forEach(p => {
-      const x1 = Math.max(a.left, x.getPixelForValue(p.debutMs));
-      const x2 = Math.min(a.right, x.getPixelForValue(p.finMs));
+      const x1 = Math.max(a.left, X(p.debutMs));
+      const x2 = Math.min(a.right, X(p.finMs));
       if (x2 < a.left || x1 > a.right) return;
       const w = Math.max(p.teinte === 'aucun' ? 4 : 12, x2 - x1);
       const xc = (x1 + x2) / 2 - w / 2;
@@ -134,22 +138,24 @@ const frise = {
  * pluie / pluiePrevue : [{ jour: 'AAAA-MM-JJ', mm }]
  */
 export function dessinerFrise(canvas, { debut, fin, periodes, pluie, pluiePrevue, maintenant, titreFrise }) {
-  const bar = p => ({ x: jourMs(p.jour) + JOUR / 2, y: Number(p.mm) });
+  // Axe x en jours depuis le début (zoom SAM : glisser = zoom, double-clic = retour)
+  const X = ms => (ms - debut) / JOUR;
+  const nJours = Math.round((fin - debut) / JOUR);
+  const bar = p => ({ x: X(jourMs(p.jour)) + 0.5, y: Number(p.mm) });
   const mesuree = (pluie || []).map(bar);
   const prevue = (pluiePrevue || []).map(bar);
   const parJour = new Map();
   [...mesuree, ...prevue].forEach(p => parJour.set(p.x, (parJour.get(p.x) || 0) + p.y));
   const pas = [2, 5, 10, 20, 50].find(s => Math.max(4, ...parJour.values()) / s <= 4) || 50;
   const ymax = Math.ceil(Math.max(4, ...parJour.values()) * 1.08 / pas) * pas;
-  const jours = Math.round((fin - debut) / JOUR);
-  const pasJ = jours > 150 ? 30 : jours > 70 ? 14 : jours > 30 ? 7 : jours > 14 ? 3 : 1;
-  const points = periodes.map(p => ({ x: (p.debutMs + p.finMs) / 2, y: 0.5, p }));
-  const largeur = Math.max(2, Math.min(14, (canvas.parentElement?.clientWidth || 800) / Math.max(1, jours) * 0.7));
-  return new window.Chart(canvas, {
+  const points = periodes.map(p => ({ x: X((p.debutMs + p.finMs) / 2), y: 0.5, p }));
+  const barres = { barPercentage: 0.72, categoryPercentage: 1, maxBarThickness: 26, borderRadius: 3 };
+  const chart = new window.Chart(canvas, {
     data: {
+      labels: Array.from({ length: nJours + 1 }, (_, i) => i),
       datasets: [
-        { type: 'bar', label: 'Pluie', data: mesuree, yAxisID: 'y', backgroundColor: '#3b82c4', borderRadius: 3, barThickness: largeur, stack: 'pluie', order: 2 },
-        { type: 'bar', label: 'Pluie prévue', data: prevue, yAxisID: 'y', backgroundColor: 'rgba(59, 130, 196, .28)', borderColor: '#3b82c4', borderWidth: { top: 1.5, left: 1.5, right: 1.5, bottom: 0 }, borderRadius: 3, barThickness: largeur, stack: 'pluie', order: 2 },
+        { type: 'bar', label: 'Pluie', data: mesuree, yAxisID: 'y', backgroundColor: '#3b82c4', stack: 'pluie', order: 2, ...barres },
+        { type: 'bar', label: 'Pluie prévue', data: prevue, yAxisID: 'y', backgroundColor: 'rgba(59, 130, 196, .28)', borderColor: '#3b82c4', borderWidth: { top: 1.5, left: 1.5, right: 1.5, bottom: 0 }, stack: 'pluie', order: 2, ...barres },
         { type: 'scatter', label: 'Risque', data: points, yAxisID: 'risque', pointRadius: 0, pointHoverRadius: 0, pointHitRadius: 14, order: 1 }
       ]
     },
@@ -159,7 +165,7 @@ export function dessinerFrise(canvas, { debut, fin, periodes, pluie, pluiePrevue
       interaction: { mode: 'nearest', axis: 'x', intersect: false },
       plugins: {
         legend: { display: false },
-        malFrise: { periodes, maintenant },
+        malFrise: { periodes, maintenant, origine: debut },
         tooltip: {
           backgroundColor: '#1e2126', padding: 10, cornerRadius: 8, boxPadding: 4,
           titleFont: { weight: '700' }, bodyFont: { size: 12 },
@@ -167,8 +173,9 @@ export function dessinerFrise(canvas, { debut, fin, periodes, pluie, pluiePrevue
           callbacks: {
             title: items => {
               const it = items[0];
+              if (!it) return '';
               if (it.datasetIndex === 2) return it.raw.p.titre;
-              return jourLong(it.raw.x);
+              return jourLong(debut + Math.floor(it.raw.x) * JOUR + JOUR / 2);
             },
             label: it => {
               if (it.datasetIndex === 2) return it.raw.p.lignes;
@@ -183,15 +190,17 @@ export function dessinerFrise(canvas, { debut, fin, periodes, pluie, pluiePrevue
       },
       scales: {
         x: {
-          type: 'linear', min: debut, max: fin,
+          type: 'linear', min: 0, max: nJours, offset: false,
           grid: { color: '#eef0f3', drawTicks: false },
           border: { display: false },
           afterBuildTicks: axis => {
+            const span = axis.max - axis.min;
+            const pasJ = span > 150 ? 30 : span > 70 ? 14 : span > 30 ? 7 : span > 14 ? 3 : 1;
             const t = [];
-            for (let v = debut; v <= fin; v += pasJ * JOUR) t.push({ value: v });
+            for (let v = Math.ceil(axis.min); v <= axis.max; v += pasJ) t.push({ value: v });
             axis.ticks = t;
           },
-          ticks: { color: '#5f6670', padding: 8, maxRotation: 0, autoSkip: true, autoSkipPadding: 14, font: { size: 11 }, callback: v => dateCourte(v) }
+          ticks: { color: '#5f6670', padding: 8, maxRotation: 0, autoSkip: true, autoSkipPadding: 14, font: { size: 11 }, callback: v => dateCourte(debut + v * JOUR) }
         },
         y: {
           type: 'linear', min: 0, max: ymax, stack: 'frise', stackWeight: 3.2, position: 'left', stacked: true,
@@ -209,4 +218,6 @@ export function dessinerFrise(canvas, { debut, fin, periodes, pluie, pluiePrevue
     },
     plugins: [frise]
   });
+  try { enableChartZoom(chart); } catch (error) { console.warn(error); }
+  return chart;
 }
