@@ -16,8 +16,19 @@ const TABS = [
   { id: 'stations', label: 'Stations', icon: icons.station },
   { id: 'capteurs', label: 'Capteurs', icon: icons.activity },
   { id: 'fiche', label: 'Fiche', icon: icons.edit },
-  { id: 'formules', label: 'Formules', icon: icons.info }
+  { id: 'formules', label: 'Formules', icon: icons.info },
+  { id: 'bulletin', label: 'Bulletin', icon: icons.calendar }
 ];
+// Bulletin hebdomadaire des conseillers : blocs saisonniers (supabase/bulletin.sql)
+const BULLETIN_BLOCS = [
+  { id: 'gel', label: 'Heures froides', aide: 'Colonne « Heures < seuil » : semaine passée et 7 jours à venir' },
+  { id: 'etp', label: 'ETP', aide: 'Colonne ETP : semaine passée et 7 jours à venir' },
+  { id: 'pheno', label: 'Phénologie', aide: 'Derniers stades des parcelles SudExpé' },
+  { id: 'tavelure', label: 'Tavelure', aide: 'Contaminations prévues sur 7 jours (table de Mills)' },
+  { id: 'colletotrichum', label: 'Colletotrichum', aide: 'Vigilance et périodes critiques prévues sur 7 jours' }
+];
+const BULLETIN_DEFAUT = { gel: [2, 3, 4], etp: [4, 5, 6, 7, 8, 9], pheno: [3, 4, 5, 6], tavelure: [3, 4, 5, 6], colletotrichum: [5, 6, 7, 8, 9, 10] };
+const MOIS_COURTS = ['Janv.', 'Févr.', 'Mars', 'Avr.', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
 // Capteurs rangés dans des colonnes dédiées de station_mesures ; les autres sont dans « autres ».
 const BASE_COLUMNS = { t1: 't_air', hyg1: 'hr', pluv: 'pluie' };
 
@@ -212,6 +223,15 @@ const TEMPLATE = `
       </div>
     </section>
 
+    <!-- Bulletin hebdomadaire : seuil des heures froides et calendrier des blocs ---- -->
+    <section class="adm-panel adm-bulletin" data-panel="bulletin" role="tabpanel">
+      <div class="adm-fo-intro">
+        <h2>Bulletin hebdomadaire des conseillers</h2>
+        <p>Envoyé chaque lundi à 7 h aux conseillers qui l’ont activé dans leur profil. Chacun choisit ses stations, ses variétés et ses lieux ; ici, vous décidez pour tout le monde du seuil des heures froides et des mois où chaque bloc saisonnier paraît. Température, pluie et prévisions paraissent toute l’année.</p>
+      </div>
+      <div id="admBulletin"><p class="adm-muted">Chargement…</p></div>
+    </section>
+
     <!-- Capteurs ----------------------------------------------------------- -->
     <section class="adm-panel" data-panel="capteurs" role="tabpanel">
       <div class="adm-card">
@@ -380,8 +400,55 @@ export async function mount(root, ctx) {
     if (id === 'comptes') loadRequests();
     if (id === 'stations') loadStations();
     if (id === 'capteurs') loadSensorsTab();
+    if (id === 'bulletin') chargerBulletin();
     if (id === 'fiche') fiches.load();
     else fiches.clearPrint();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Bulletin : seuil des heures froides et calendrier des blocs (table bulletin_reglages)
+  // ---------------------------------------------------------------------------
+  let bulletin = null;
+  async function chargerBulletin(message = '', isError = false) {
+    if (!bulletin) {
+      const { data, error } = await supabase.from('bulletin_reglages').select('seuil_gel,calendrier').eq('id', 1).maybeSingle();
+      if (error) { $('admBulletin').innerHTML = `<p class="sam-form-message is-error">${escapeHtml(error.message)}</p>`; return; }
+      bulletin = { seuil_gel: data?.seuil_gel ?? 0, calendrier: { ...BULLETIN_DEFAUT, ...(data?.calendrier || {}) } };
+    }
+    const cal = bulletin.calendrier;
+    $('admBulletin').innerHTML = `
+      <div class="adm-fo-bloc adm-bul-seuil">
+        <h3>Heures froides</h3>
+        <label class="sam-field">Seuil (°C), le même pour tous les bulletins<input type="number" id="admBulSeuil" step="0.5" min="-10" max="10" value="${escapeHtml(bulletin.seuil_gel)}" inputmode="decimal"></label>
+        <p class="adm-muted">Le bulletin compte les heures dont la température moyenne est sous ce seuil : mesures de la semaine passée et prévisions des 7 jours à venir.</p>
+      </div>
+      <div class="adm-fo-bloc">
+        <h3>Calendrier des blocs</h3>
+        <p class="adm-muted">Cochez les mois où chaque bloc paraît dans le bulletin. Un bloc décoché pour le mois n’apparaît pas, même si le conseiller l’a choisi.</p>
+        <div class="adm-table-wrap"><table class="adm-table adm-bul-cal">
+          <thead><tr><th scope="col">Bloc</th>${MOIS_COURTS.map(m => `<th scope="col">${m}</th>`).join('')}</tr></thead>
+          <tbody>${BULLETIN_BLOCS.map(b => `<tr>
+            <th scope="row"><strong>${escapeHtml(b.label)}</strong><span>${escapeHtml(b.aide)}</span></th>
+            ${MOIS_COURTS.map((m, i) => `<td><input type="checkbox" data-bloc="${b.id}" data-mois="${i + 1}" aria-label="${escapeHtml(b.label)}, ${m}"${(cal[b.id] || []).includes(i + 1) ? ' checked' : ''}></td>`).join('')}
+          </tr>`).join('')}</tbody>
+        </table></div>
+      </div>
+      <div class="pro-actions adm-bul-actions">
+        <button class="sam-button sam-button-primary" type="button" id="admBulSave">Enregistrer</button>
+        <button class="sam-button" type="button" id="admBulDefaut">Revenir aux périodes proposées</button>
+        <p class="sam-form-message${isError ? ' is-error' : ''}" role="status">${escapeHtml(message)}</p>
+      </div>`;
+    $('admBulDefaut').addEventListener('click', () => { bulletin.calendrier = JSON.parse(JSON.stringify(BULLETIN_DEFAUT)); chargerBulletin('Périodes proposées remises : enregistrez pour les garder.'); });
+    $('admBulSave').addEventListener('click', async () => {
+      const seuil = Number(String($('admBulSeuil').value).replace(',', '.'));
+      if (!Number.isFinite(seuil) || seuil < -10 || seuil > 10) return chargerBulletin('Le seuil doit être compris entre −10 et 10 °C.', true);
+      const calendrier = {};
+      BULLETIN_BLOCS.forEach(b => { calendrier[b.id] = [...root.querySelectorAll(`#admBulletin input[data-bloc="${b.id}"]:checked`)].map(i => Number(i.dataset.mois)); });
+      const { error } = await supabase.from('bulletin_reglages').update({ seuil_gel: seuil, calendrier, updated_at: new Date().toISOString() }).eq('id', 1);
+      if (error) return chargerBulletin(`Enregistrement impossible : ${error.message}`, true);
+      bulletin = { seuil_gel: seuil, calendrier };
+      chargerBulletin('Réglages du bulletin enregistrés.');
+    });
   }
 
   function confirmAction(title, text, okLabel = 'Confirmer') {

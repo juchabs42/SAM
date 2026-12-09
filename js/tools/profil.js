@@ -2,6 +2,7 @@
 // déconnexion.
 import { updatePassword, authErrorMessage } from '../core/auth.js';
 import { escapeHtml } from '../core/util.js';
+import { searchPlaces, placeLabel } from '../core/places.js';
 
 const FIELDS = [
   { id: 'prenom', label: 'Prénom', type: 'text', autocomplete: 'given-name', max: 60 },
@@ -68,6 +69,16 @@ const TEMPLATE = `
       <p id="proGelIntro">Deux alertes possibles par station : le soir vers 18 h si la prévision de la nuit descend sous votre seuil, et la nuit dès qu’une mesure de la station passe sous le seuil. Par notification sur votre téléphone et par mail.</p>
     </header>
     <div id="proGel" aria-live="polite"><p class="pro-muted">Chargement…</p></div>
+  </section>
+
+  <section class="pro-card" id="proBulCard" hidden>
+    <header class="pro-card-head pro-bul-head">
+      <div>
+        <h2>Bulletin hebdomadaire <span class="pro-badge is-admin">Conseiller</span></h2>
+        <p>Chaque lundi à 7 h, par mail, la synthèse des stations, des variétés et des lieux que vous choisissez ici. Les blocs qui dépendent de la saison n’apparaissent qu’à la bonne période.</p>
+      </div>
+    </header>
+    <div id="proBul" aria-live="polite"><p class="pro-muted">Chargement…</p></div>
   </section>
 
   <section class="pro-card" id="proMfaCard">
@@ -451,6 +462,176 @@ export async function mount(root, ctx) {
     if (a) a[input.dataset.champ] = input.checked;
   });
   chargerGel();
+
+  // ---------------------------------------------------------------------------
+  // Bulletin hebdomadaire (conseillers et admins) : table bulletin_abonnements,
+  // envoi par la fonction sam-bulletin. Blocs saisonniers : Administration > Bulletin.
+  // ---------------------------------------------------------------------------
+  const bulBox = $('proBul');
+  const NOMS_VARIETES = { gala: 'Gala', golden: 'Golden Delicious', pinklady: 'Cripps Pink / Pink Lady', joya: 'Joya', reine: 'Reine des reinettes', granny: 'Granny Smith', ariane: 'Ariane', dalinette: 'Dalinette', opal: 'Opal' };
+  const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  const cleVar = v => String(v).toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+  let bul = null; // { ab, stations, varietes, reglages }
+  let bulResultats = [];
+
+  const periode = mois => {
+    const m = [...(mois || [])].map(Number).sort((a, b) => a - b);
+    if (!m.length) return 'jamais';
+    if (m.length === 12) return 'toute l’année';
+    return m.length === m[m.length - 1] - m[0] + 1 ? `${MOIS[m[0] - 1]} → ${MOIS[m[m.length - 1] - 1]}` : m.map(x => MOIS[x - 1]).join(', ');
+  };
+  const prochainLundi = () => {
+    const d = new Date();
+    const jour = (d.getDay() + 6) % 7;
+    const ajout = jour === 0 && d.getHours() < 7 ? 0 : 7 - jour;
+    d.setDate(d.getDate() + ajout);
+    return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  };
+
+  async function chargerBulletin() {
+    if (!supa || !['conseiller', 'admin', 'full'].includes(ctx.role)) return;
+    $('proBulCard').hidden = false;
+    const [ab, reg, parcelles] = await Promise.all([
+      supa.from('bulletin_abonnements').select('*').eq('user_id', ctx.user?.id).maybeSingle(),
+      supa.from('bulletin_reglages').select('seuil_gel,calendrier').eq('id', 1).maybeSingle(),
+      supa.from('pheno_parcels').select('variety,custom_variety_name,exploitation').ilike('exploitation', 'SudExp%'),
+      ctx.stations.store.load().catch(() => [])
+    ]);
+    if (ctx.scope.disposed) return;
+    if (ab.error) { bulBox.innerHTML = `<p class="sam-form-message is-error">${escapeHtml(ab.error.message)}</p>`; return; }
+    const varietes = new Map();
+    (parcelles.data || []).forEach(p => {
+      const nom = (p.variety === 'other' ? p.custom_variety_name : NOMS_VARIETES[p.variety] || p.variety || '').trim();
+      if (nom && !varietes.has(cleVar(nom))) varietes.set(cleVar(nom), nom);
+    });
+    bul = {
+      ab: ab.data || { actif: true, stations: [], valeurs: ['tmin', 'tmax', 'pluie', 'etp', 'gel'], varietes: [], lieux: [], maladies: ['tavelure', 'colletotrichum'], nouveau: true },
+      stations: (ctx.stations.store.list || []).filter(st => st.installee !== false && st.acces?.meteo !== false).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')),
+      varietes: [...varietes.values()].sort((a, b) => a.localeCompare(b, 'fr')),
+      reglages: reg.data || { seuil_gel: 0, calendrier: {} }
+    };
+    renderBulletin();
+  }
+
+  function renderBulletin(message = '', isError = false) {
+    const { ab, stations, varietes, reglages } = bul;
+    const nomStation = id => stations.find(st => st.id === id)?.nom || id;
+    const libres = stations.filter(st => !ab.stations.includes(st.id));
+    const seuil = `${String(Number(reglages.seuil_gel ?? 0)).replace('.', ',').replace('-', '−')} °C`;
+    const cal = reglages.calendrier || {};
+    const chip = (t, attrs) => `<span class="pro-bul-chip">${escapeHtml(t)}<button type="button" ${attrs} aria-label="Retirer ${escapeHtml(t)}">×</button></span>`;
+    const coche = (groupe, val, label, on, note = '') => `<label class="pro-bul-case${on ? ' is-on' : ''}"><input type="checkbox" data-groupe="${groupe}" value="${escapeHtml(val)}"${on ? ' checked' : ''}><span>${escapeHtml(label)}</span>${note ? `<small>${escapeHtml(note)}</small>` : ''}</label>`;
+    const choisies = new Set(ab.varietes.map(cleVar));
+    bulBox.innerHTML = `
+      <label class="pro-bul-actif"><input type="checkbox" id="proBulActif"${ab.actif ? ' checked' : ''}><span>Je reçois le bulletin</span></label>
+      <div class="pro-bul-section">
+        <h3><span>1</span>Stations</h3>
+        <p class="pro-muted">Mesures de la semaine passée et prévisions des 7 jours à venir, station par station.</p>
+        <div class="pro-bul-chips">${ab.stations.length ? ab.stations.map(id => chip(nomStation(id), `data-retirer-station="${escapeHtml(id)}"`)).join('') : '<span class="pro-muted">Aucune station choisie.</span>'}</div>
+        ${libres.length ? `<div class="pro-bul-ajout"><label class="sam-field">Ajouter une station<select id="proBulStation"><option value="">Choisir…</option>${libres.map(st => `<option value="${escapeHtml(st.id)}">${escapeHtml(st.nom)}</option>`).join('')}</select></label></div>` : ''}
+        <div class="pro-bul-grille is-5">
+          ${coche('valeurs', 'tmin', 'T min', ab.valeurs.includes('tmin'))}
+          ${coche('valeurs', 'tmax', 'T max', ab.valeurs.includes('tmax'))}
+          ${coche('valeurs', 'pluie', 'Pluie', ab.valeurs.includes('pluie'))}
+          ${coche('valeurs', 'etp', 'ETP', ab.valeurs.includes('etp'), periode(cal.etp))}
+          ${coche('valeurs', 'gel', `Heures < ${seuil}`, ab.valeurs.includes('gel'), periode(cal.gel))}
+        </div>
+      </div>
+      <div class="pro-bul-section">
+        <h3><span>2</span>Phénologie <small>${escapeHtml(periode(cal.pheno))}</small></h3>
+        <p class="pro-muted">Derniers stades observés sur les parcelles SudExpé, comparés à l’an dernier. Choisissez les variétés.</p>
+        <div class="pro-bul-grille is-4">${varietes.map(v => coche('varietes', v, v, choisies.has(cleVar(v)))).join('') || '<span class="pro-muted">Aucune parcelle SudExpé.</span>'}</div>
+      </div>
+      <div class="pro-bul-section">
+        <h3><span>3</span>Maladies · 7 jours à venir</h3>
+        <p class="pro-muted">Risques prévus pour les lieux de vos parcelles, avec les prévisions Open-Meteo.</p>
+        <div class="pro-bul-chips">${ab.lieux.length ? ab.lieux.map((l, i) => chip(l.nom, `data-retirer-lieu="${i}"`)).join('') : '<span class="pro-muted">Aucun lieu choisi.</span>'}</div>
+        <div class="pro-bul-ajout">
+          <label class="sam-field">Ajouter un lieu (commune)<input type="search" id="proBulLieuQ" autocomplete="off" placeholder="Commune…"></label>
+          <div class="pro-bul-res" id="proBulLieuRes"></div>
+        </div>
+        <div class="pro-bul-grille is-2">
+          ${coche('maladies', 'tavelure', 'Tavelure', ab.maladies.includes('tavelure'), periode(cal.tavelure))}
+          ${coche('maladies', 'colletotrichum', 'Colletotrichum', ab.maladies.includes('colletotrichum'), periode(cal.colletotrichum))}
+        </div>
+      </div>
+      <div class="pro-actions pro-bul-actions">
+        <button class="sam-button sam-button-primary" type="button" data-bul="enregistrer">Enregistrer</button>
+        <button class="sam-button" type="button" data-bul="exemple">M’envoyer un exemple maintenant</button>
+        ${message ? `<p class="sam-form-message${isError ? ' is-error' : ''}" role="status">${escapeHtml(message)}</p>` : `<p class="pro-muted pro-bul-prochain">${ab.actif ? `Prochain envoi : ${escapeHtml(prochainLundi())}, 7 h` : 'Bulletin désactivé'}</p>`}
+      </div>`;
+  }
+
+  async function enregistrerBulletin() {
+    const { ab } = bul;
+    const ligne = { user_id: ctx.user.id, actif: ab.actif, stations: ab.stations, valeurs: ab.valeurs, varietes: ab.varietes, lieux: ab.lieux, maladies: ab.maladies, updated_at: new Date().toISOString() };
+    const { error } = await supa.from('bulletin_abonnements').upsert(ligne, { onConflict: 'user_id' });
+    if (error) throw error;
+    ab.nouveau = false;
+  }
+
+  bulBox.addEventListener('change', event => {
+    if (!bul) return;
+    const { ab } = bul;
+    const t = event.target;
+    if (t.id === 'proBulActif') { ab.actif = t.checked; return; }
+    if (t.id === 'proBulStation' && t.value) { ab.stations = [...ab.stations, t.value]; renderBulletin(); return; }
+    const groupe = t.dataset?.groupe;
+    if (!groupe) return;
+    const liste = new Set(ab[groupe]);
+    if (t.checked) liste.add(t.value); else liste.delete(t.value);
+    if (groupe === 'varietes' && !t.checked) [...liste].forEach(v => { if (cleVar(v) === cleVar(t.value)) liste.delete(v); });
+    ab[groupe] = [...liste];
+    t.closest('.pro-bul-case')?.classList.toggle('is-on', t.checked);
+  });
+  let minuterieLieu = null;
+  bulBox.addEventListener('input', event => {
+    if (event.target.id !== 'proBulLieuQ') return;
+    clearTimeout(minuterieLieu);
+    const q = event.target.value.trim();
+    const res = $('proBulLieuRes');
+    if (q.length < 2) { res.innerHTML = ''; return; }
+    minuterieLieu = setTimeout(async () => {
+      try {
+        bulResultats = await searchPlaces(q);
+        if (ctx.scope.disposed) return;
+        res.innerHTML = bulResultats.length
+          ? bulResultats.slice(0, 6).map((pl, i) => `<button type="button" data-ajouter-lieu="${i}">${escapeHtml(pl.name)} <small>${escapeHtml([pl.postcode, pl.admin2].filter(Boolean).join(' · '))}</small></button>`).join('')
+          : '<span class="pro-muted">Aucun lieu trouvé.</span>';
+      } catch { res.innerHTML = '<span class="pro-muted">Recherche indisponible.</span>'; }
+    }, 300);
+  });
+  bulBox.addEventListener('click', async event => {
+    if (!bul) return;
+    const { ab } = bul;
+    const b = event.target.closest('button');
+    if (!b) return;
+    if (b.dataset.retirerStation) { ab.stations = ab.stations.filter(id => id !== b.dataset.retirerStation); renderBulletin(); return; }
+    if (b.dataset.retirerLieu) { ab.lieux = ab.lieux.filter((_, i) => i !== Number(b.dataset.retirerLieu)); renderBulletin(); return; }
+    if (b.dataset.ajouterLieu) {
+      const pl = bulResultats[Number(b.dataset.ajouterLieu)];
+      if (pl && !ab.lieux.some(l => Math.abs(l.latitude - pl.latitude) < 1e-4 && Math.abs(l.longitude - pl.longitude) < 1e-4)) {
+        ab.lieux = [...ab.lieux, { nom: placeLabel(pl), latitude: pl.latitude, longitude: pl.longitude }];
+      }
+      renderBulletin();
+      return;
+    }
+    if (!b.dataset.bul) return;
+    b.disabled = true;
+    try {
+      await enregistrerBulletin();
+      if (b.dataset.bul === 'enregistrer') renderBulletin('Bulletin enregistré.');
+      else {
+        renderBulletin('Préparation de l’exemple…');
+        const { data, error } = await supa.functions.invoke('sam-bulletin', { body: { action: 'exemple' } });
+        if (error || data?.error) throw new Error(data?.error || error.message);
+        renderBulletin(data.mail ? `Exemple envoyé à ${data.email}.` : 'L’envoi des mails n’est pas encore réglé (clé Brevo) : l’exemple n’a pas pu partir.', !data.mail);
+      }
+    } catch (error) {
+      renderBulletin(`Impossible : ${error.message || error}`, true);
+    }
+  });
+  chargerBulletin();
 
   // Essai d'activation abandonné en quittant la page : rien ne reste en attente.
   ctx.scope.add(() => { if (enrolling) mfa?.unenroll({ factorId: enrolling }).catch(() => {}); });

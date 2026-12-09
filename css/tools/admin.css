@@ -607,3 +607,15 @@
 .tool-admin .adm-fo-prix { margin: 2px 0 10px !important; font-size: 1.15rem !important; font-weight: 700; color: var(--sam-red-700, #a20117); }
 .tool-admin .adm-fo-prix span { font-size: .85rem; font-weight: 500; color: var(--sam-muted); }
 .tool-admin .adm-fo-bloc .adm-table { margin-top: 8px; }
+
+/* Bulletin hebdomadaire : seuil et calendrier des blocs */
+.tool-admin .adm-bulletin { display: grid; gap: 18px; }
+.tool-admin .adm-bulletin .adm-muted { margin: 6px 0 0; color: var(--sam-muted); font-size: .86rem; line-height: 1.5; }
+.tool-admin .adm-bul-seuil .sam-field { max-width: 360px; margin-top: 6px; }
+.tool-admin .adm-bul-cal { margin-top: 10px; min-width: 760px; }
+.tool-admin .adm-bul-cal th, .tool-admin .adm-bul-cal td { text-align: center; padding: 8px 6px; }
+.tool-admin .adm-bul-cal th[scope="row"] { text-align: left; min-width: 200px; text-transform: none; letter-spacing: 0; color: var(--sam-ink); font-size: .9rem; }
+.tool-admin .adm-bul-cal th[scope="row"] span { display: block; margin-top: 2px; color: var(--sam-muted); font-size: .78rem; font-weight: 400; line-height: 1.35; }
+.tool-admin .adm-bul-cal input { width: 20px; height: 20px; margin: 0; accent-color: var(--sam-red-700); cursor: pointer; }
+.tool-admin .adm-bul-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.tool-admin .adm-bulletin .adm-table-wrap { overflow-x: auto; }
