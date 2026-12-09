@@ -272,7 +272,7 @@ export async function mount(root, ctx) {
       const totalCaptures = (r.p?.releves || []).reduce((t, x) => t + x.total, 0);
       tuiles.push(r.p
         ? { titre: 'Captures SudExpé', valeur: `${nf(totalCaptures)} papillon${totalCaptures > 1 ? 's' : ''}`, detail: `${r.p.pieges} piège${r.p.pieges > 1 ? 's' : ''} · ${r.p.releves.length} relevés, du ${dateCourte(r.p.releves[0].jour)} au ${dateCourte(r.p.releves[r.p.releves.length - 1].jour)}` }
-        : { titre: 'Étapes atteintes', valeur: atteints.length ? `${atteints.length} sur ${ETAPES.length - 1}` : 'Aucune', detail: atteints.map(e => `${e.nom.replace('Début ', '').replace('des éclosions', 'éclosions')} : ${dateCourte(r.atteint.get(e.dj))}`).join(' · ') });
+        : { titre: 'Étapes atteintes', valeur: atteints.length ? `${atteints.length} sur ${ETAPES.length - 1}` : 'Aucune', detail: atteints.map(e => `${e.court} : ${dateCourte(r.atteint.get(e.dj))}`).join(' · ') });
     }
     byId('carTuiles').innerHTML = htmlTuiles(tuiles);
     byId('carLegende').innerHTML = htmlLegendeCourbes([
