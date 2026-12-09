@@ -1,6 +1,6 @@
 // SAM Modèles maladies — tavelure : contaminations calculées depuis le biofix (table de Mills révisée),
 // d'après les mesures d'une station (capteur d'humectation) ou les données Open-Meteo d'un lieu,
-// avec les prévisions à 7 jours. Prochain modèle prévu : Colletotrichum.
+// avec les prévisions à 7 jours.
 // Biofix (stade 7 des périthèces) et fin de saison : saisis dans Suivi SudExpé > Tavelure.
 import { todayISO, addDaysISO, storage, loadCss } from '../core/util.js';
 import { places, searchPlaces, locateMe, placeLabel } from '../core/places.js';
@@ -8,6 +8,61 @@ import { dessinerFrise, htmlTuiles, htmlCompteurs, htmlLegende, htmlInfo, jourMs
 
 const formatDate = value => (value ? new Date(`${value}T12:00:00`).toLocaleDateString('fr-FR') : '');
 const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[c]));
+
+// ---- Table de Mills révisée (aussi utilisée par la carte des risques)
+export const HUMECT_SEUIL = 50;
+const MILLS = [
+  [1, 40, 69, 93, null], [2, 34, 69, 93, null], [3, 30, 52, 65, null], [4, 27, 42, 57, null],
+  [5, 21, 34, 50, null], [6, 18, 27, 44, 17], [7, 15, 23, 37, 17], [8, 13, 21, 34, 17], [9, 12, 17, 27, 17],
+  [10, 11, 16, 26, 16], [11, 9, 14, 22, 15], [12, 8, 12, 20, 14], [13, 8, 12, 20, 14], [14, 7, 11, 19, 13],
+  [15, 7, 11, 19, 12], [15.5, 6.5, 10, 17, 11], [16, 6, 9, 16, 10], [24, 6, 9, 16, 9], [24.5, 6.5, 9, 16, 9],
+  [25, 8, 11, 18, 9], [25.5, 10, 14, 23, 9]
+];
+const millsSeuils = t => {
+  const r = Math.max(1, Math.min(25.5, Math.round(t * 2) / 2));
+  const [, legere, moyenne, grave, taches] = [...MILLS].reverse().find(l => l[0] <= r);
+  return { legere, moyenne, grave, taches };
+};
+const jourParis = ms => new Date(ms).toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
+
+// Périodes humides et gravité (table de Mills révisée). Une période qui se termine après maintenant
+// repose au moins en partie sur les prévisions : prevision = true.
+export function episodesMills(heures, debutMs) {
+  const maintenant = Date.now();
+  const derniere = heures.length ? heures[heures.length - 1].ms + 3600000 : null;
+  const fermeture = derniere ?? debutMs;
+  const suite = [...heures, ...Array.from({ length: 8 }, (_, k) => ({ ms: fermeture + k * 3600000, t: null, pluie: 0, lwp: 0 }))];
+  const res = [];
+  let ep = null;
+  let sec = 0;
+  for (const h of suite) {
+    const humide = h.pluie > 0 || (h.lwp != null && h.lwp >= HUMECT_SEUIL);
+    if (humide) {
+      if (!ep) ep = { debut: h.ms, heures: 0, pluie: 0, tmin: null, tmax: null };
+      ep.heures += 1; sec = 0; ep.fin = h.ms + 3600000; ep.pluie += h.pluie || 0;
+      if (h.t != null) { ep.tmin = ep.tmin == null ? h.t : Math.min(ep.tmin, h.t); ep.tmax = ep.tmax == null ? h.t : Math.max(ep.tmax, h.t); }
+    } else if (ep) {
+      sec += 1;
+      if (sec >= 8) {
+        if (ep.pluie >= 0.2 && ep.fin >= debutMs && ep.debut >= debutMs) {
+          const tm = ep.tmin == null ? null : (ep.tmin + ep.tmax) / 2;
+          const s = tm == null ? null : millsSeuils(tm);
+          const gravite = !s ? 'aucune' : ep.heures >= s.grave ? 'grave' : ep.heures >= s.moyenne ? 'moyenne' : ep.heures >= s.legere ? 'legere' : 'aucune';
+          const prevision = ep.fin > maintenant;
+          res.push({
+            debut: new Date(ep.debut).toISOString(), fin: new Date(ep.fin).toISOString(), heures_humides: ep.heures,
+            pluie: Math.round(ep.pluie * 10) / 10, t_moy: tm == null ? null : Math.round(tm * 10) / 10, gravite,
+            taches_vers: gravite !== 'aucune' && s.taches ? addDaysISO(jourParis(ep.debut), s.taches) : null,
+            prevision,
+            en_cours: !prevision && (derniere == null || derniere < ep.fin + 8 * 3600000)
+          });
+        }
+        ep = null; sec = 0;
+      }
+    }
+  }
+  return res;
+}
 
 const TEMPLATE = `
 <div class="tool-main">
@@ -126,21 +181,7 @@ export async function mount(root, ctx) {
 
   // ---- Calcul pour un lieu : météo Open-Meteo (même méthode que supabase/tavelure_contaminations.sql)
   // Une heure est humide s'il pleut ou si la probabilité d'humectation du feuillage d'Open-Meteo atteint 50 %.
-  const HUMECT_SEUIL = 50;
   const JOURS_PREVISION = 7;
-  const MILLS = [
-    [1, 40, 69, 93, null], [2, 34, 69, 93, null], [3, 30, 52, 65, null], [4, 27, 42, 57, null],
-    [5, 21, 34, 50, null], [6, 18, 27, 44, 17], [7, 15, 23, 37, 17], [8, 13, 21, 34, 17], [9, 12, 17, 27, 17],
-    [10, 11, 16, 26, 16], [11, 9, 14, 22, 15], [12, 8, 12, 20, 14], [13, 8, 12, 20, 14], [14, 7, 11, 19, 13],
-    [15, 7, 11, 19, 12], [15.5, 6.5, 10, 17, 11], [16, 6, 9, 16, 10], [24, 6, 9, 16, 9], [24.5, 6.5, 9, 16, 9],
-    [25, 8, 11, 18, 9], [25.5, 10, 14, 23, 9]
-  ];
-  const millsSeuils = t => {
-    const r = Math.max(1, Math.min(25.5, Math.round(t * 2) / 2));
-    const [, legere, moyenne, grave, taches] = [...MILLS].reverse().find(l => l[0] <= r);
-    return { legere, moyenne, grave, taches };
-  };
-  const jourParis = ms => new Date(ms).toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
 
   // Saison : du biofix à la fin du suivi (ou aujourd'hui) ; prévisions seulement si le suivi est en cours
   function periodeSaison() {
@@ -175,45 +216,6 @@ export async function mount(root, ctx) {
   function meteoPrevision(lieu) {
     const params = new URLSearchParams({ latitude: lieu.latitude, longitude: lieu.longitude, past_days: 2, forecast_days: JOURS_PREVISION + 1, hourly: HOURLY, timezone: 'UTC', timeformat: 'unixtime' });
     return lireHoraire([`https://api.open-meteo.com/v1/forecast?${params}`]);
-  }
-
-  // Périodes humides et gravité (table de Mills révisée). Une période qui se termine après maintenant
-  // repose au moins en partie sur les prévisions : prevision = true.
-  function episodesMills(heures, debutMs) {
-    const maintenant = Date.now();
-    const derniere = heures.length ? heures[heures.length - 1].ms + 3600000 : null;
-    const fermeture = derniere ?? debutMs;
-    const suite = [...heures, ...Array.from({ length: 8 }, (_, k) => ({ ms: fermeture + k * 3600000, t: null, pluie: 0, lwp: 0 }))];
-    const res = [];
-    let ep = null;
-    let sec = 0;
-    for (const h of suite) {
-      const humide = h.pluie > 0 || (h.lwp != null && h.lwp >= HUMECT_SEUIL);
-      if (humide) {
-        if (!ep) ep = { debut: h.ms, heures: 0, pluie: 0, tmin: null, tmax: null };
-        ep.heures += 1; sec = 0; ep.fin = h.ms + 3600000; ep.pluie += h.pluie || 0;
-        if (h.t != null) { ep.tmin = ep.tmin == null ? h.t : Math.min(ep.tmin, h.t); ep.tmax = ep.tmax == null ? h.t : Math.max(ep.tmax, h.t); }
-      } else if (ep) {
-        sec += 1;
-        if (sec >= 8) {
-          if (ep.pluie >= 0.2 && ep.fin >= debutMs && ep.debut >= debutMs) {
-            const tm = ep.tmin == null ? null : (ep.tmin + ep.tmax) / 2;
-            const s = tm == null ? null : millsSeuils(tm);
-            const gravite = !s ? 'aucune' : ep.heures >= s.grave ? 'grave' : ep.heures >= s.moyenne ? 'moyenne' : ep.heures >= s.legere ? 'legere' : 'aucune';
-            const prevision = ep.fin > maintenant;
-            res.push({
-              debut: new Date(ep.debut).toISOString(), fin: new Date(ep.fin).toISOString(), heures_humides: ep.heures,
-              pluie: Math.round(ep.pluie * 10) / 10, t_moy: tm == null ? null : Math.round(tm * 10) / 10, gravite,
-              taches_vers: gravite !== 'aucune' && s.taches ? addDaysISO(jourParis(ep.debut), s.taches) : null,
-              prevision,
-              en_cours: !prevision && (derniere == null || derniere < ep.fin + 8 * 3600000)
-            });
-          }
-          ep = null; sec = 0;
-        }
-      }
-    }
-    return res;
   }
 
   const pluieParJour = (heures, garder) => {

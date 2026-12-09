@@ -22,6 +22,19 @@
 .tool-tavelure .mal-legende i.is-pluie { width: 8px; height: 14px; border-radius: 2px; background: #3b82c4; }
 
 .tool-tavelure .mal-chart { position: relative; height: 340px; }
+.tool-tavelure .mal-chart.is-haut { height: 380px; }
+.tool-tavelure .mal-legende i.mal-trait { width: 22px; height: 0; border-radius: 0; border-top: 3px solid var(--mal-c); }
+.tool-tavelure .mal-legende i.mal-trait.is-pointille { border-top-style: dashed; }
+.tool-tavelure .mal-legende i.mal-trait.is-fin { border-top-width: 1.5px; }
+.tool-tavelure .mal-legende i.mal-trait.is-barre { width: 8px; height: 14px; border: 0; border-radius: 2px; background: var(--mal-c); }
+.tool-tavelure .mal-choix { display: inline-flex; gap: 2px; padding: 3px; margin: 0 0 14px; border-radius: 10px; background: var(--sam-bg-soft, #f2f3f5); }
+.tool-tavelure .mal-choix button { padding: 7px 14px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: .9rem; font-weight: 600; color: var(--sam-muted, #5f6670); cursor: pointer; }
+.tool-tavelure .mal-choix button.is-active { background: #fff; color: var(--sam-ink, #1e2126); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.tool-tavelure .mal-date { display: grid; gap: 4px; font-size: .82rem; font-weight: 600; color: var(--muted, #5f6670); }
+.tool-tavelure .mal-date-ligne { display: flex; align-items: center; gap: 8px; }
+.tool-tavelure .mal-date input { padding: 7px 10px; border: 1px solid var(--line, #d8dce2); border-radius: 8px; background: #fff; font: inherit; color: inherit; }
+.tool-tavelure .mal-date button { padding: 0; border: 0; background: none; font: inherit; font-size: .82rem; font-weight: 600; color: #2b79c2; cursor: pointer; text-decoration: underline; }
+.tool-tavelure .mal-date small { font-weight: 500; color: var(--sam-muted, #6b717b); }
 
 .tool-tavelure .mal-info { margin-top: 14px; border: 1px solid var(--sam-line, #e5e7eb); border-radius: 12px; background: #fff; }
 .tool-tavelure .mal-info summary {

@@ -11,15 +11,20 @@ import { startTour, maybeStartTour } from './visite.js';
 import { stationStore, stationState, stationToWatch, GROUP_MAX } from './stations.js';
 import { storage, debounce, escapeHtml, formatDateShort, loadScript, loadCss, VENDOR, isISODate, todayISO } from './util.js';
 
-const APP_VERSION = '2026-12-09.3';
+const APP_VERSION = '2026-12-09.4';
 
 export const TOOLS = [
   { id: 'indicateurs', title: 'SAM Indicateurs agroclimatiques', tab: 'Indicateurs', icon: 'toolIndicateurs' },
+  { id: 'cumuls', title: 'SAM Sommes de froid et de chaleur', tab: 'Froid et chaleur', icon: 'toolIndicateurs' },
   { id: 'irrigation', title: 'SAM Programmation irrigation', tab: 'Programmation', icon: 'toolIrrigation' },
   // « Bilan irrigation » : remplace définitivement l'ancien Bilan hydrique (anciens liens #/bilan redirigés).
   { id: 'pilotage', title: 'SAM Bilan irrigation', tab: 'Bilan', icon: 'toolBilan' },
-  { id: 'maladies', title: 'SAM Modèles maladies', tab: 'Tavelure (Mills)', icon: 'toolTavelure' },
+  { id: 'maladies', title: 'SAM Tavelure (Mills)', tab: 'Tavelure (Mills)', icon: 'toolTavelure' },
   { id: 'colletotrichum', title: 'SAM Colletotrichum', tab: 'Colletotrichum', icon: 'toolTavelure' },
+  { id: 'suie', title: 'SAM Suie et crottes de mouche', tab: 'Suie et crottes de mouche', icon: 'toolTavelure' },
+  { id: 'carpocapse', title: 'SAM Carpocapse', tab: 'Carpocapse', icon: 'toolPiegeage' },
+  // Carte des risques : comptes qui voient les stations (et administrateurs)
+  { id: 'risques', title: 'SAM Carte des risques', tab: 'Carte des risques', icon: 'toolTavelure', stations: true },
   { id: 'phenologie', title: 'SAM Suivi phénologique', tab: 'Phénologie', icon: 'toolPheno', admin: true },
   { id: 'tavelure', title: 'SAM Tavelure', tab: 'Tavelure', icon: 'toolTavelure', admin: true },
   { id: 'piegeage', title: 'SAM Piégeage', tab: 'Piégeage', icon: 'toolPiegeage', admin: true }
@@ -27,9 +32,9 @@ export const TOOLS = [
 // Cartes de « Outils SAM » : chaque carte regroupe un ou plusieurs outils (onglets sous les cartes).
 // Chaque outil garde son adresse (#/irrigation, #/pilotage…) : anciens liens et favoris inchangés.
 const GROUPS = [
-  { id: 'indicateurs', card: 'Indicateurs <br>agro&shy;clima&shy;tiques', img: 'indicateurs', tools: ['indicateurs'] },
+  { id: 'indicateurs', card: 'Indicateurs <br>agro&shy;clima&shy;tiques', img: 'indicateurs', tools: ['indicateurs', 'cumuls'] },
   { id: 'irrigation', card: 'Irrigation', img: 'irrigation', tools: ['irrigation', 'pilotage'] },
-  { id: 'maladies', card: 'Modèles <br>maladies', img: 'tavelure', tools: ['maladies', 'colletotrichum'] },
+  { id: 'maladies', card: 'Maladies <br>et ravageurs', img: 'tavelure', tools: ['maladies', 'colletotrichum', 'suie', 'carpocapse', 'risques'] },
   { id: 'suivi', card: 'Suivi <br>SudExpé', img: 'suivi', tools: ['phenologie', 'piegeage', 'tavelure'] }
 ];
 const groupOf = toolId => GROUPS.find(g => g.tools.includes(toolId)) || null;
@@ -527,6 +532,7 @@ function toolVisible(tool) {
   // Formule sans les Outils SAM (Météo, accès terminé)
   if (!auth.voitOutils) return false;
   if (tool.preview && !auth.isAdmin) return false;
+  if (tool.stations && !(auth.voitStations || auth.isAdmin)) return false;
   // Outil remplacé : masqué dès que son remplaçant est visible pour ce compte.
   if (tool.replacedBy) {
     const next = TOOLS.find(t => t.id === tool.replacedBy);
@@ -558,6 +564,9 @@ function renderToolCards(activeId) {
   if (active && window.matchMedia('(max-width: 760px)').matches) {
     active.scrollIntoView({ block: 'nearest', inline: 'center' });
   }
+  // Onglet actif visible quand les onglets débordent (téléphone)
+  const onglet = barre.querySelector('.is-active');
+  if (onglet && barre.scrollWidth > barre.clientWidth) barre.scrollLeft = Math.max(0, onglet.offsetLeft - (barre.clientWidth - onglet.offsetWidth) / 2);
 }
 
 let activeTool = null;

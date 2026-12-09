@@ -318,7 +318,7 @@ function html(d: Any, b: Any) {
     blocs.push(bloc(++n, 'Maladies · 7 jours à venir', 'Risques prévus pour vos lieux',
       table(th('Lieu', true) + (avecT ? th('Tavelure', true) : '') + (avecC ? th('Colletotrichum', true) : ''),
         b.maladies.map((x: Any) => td(echappe(x.nom), { gauche: true, gras: true }) + (avecT ? td(tav(x.tavelure), { gauche: true }) : '') + (avecC ? td(col(x.colletotrichum), { gauche: true }) : ''))),
-      `${avecT ? 'Tavelure : table de Mills. ' : ''}${avecC ? 'Colletotrichum : somme des valeurs de sévérité sur 3 jours. ' : ''}Calculés avec les prévisions Open-Meteo ; le détail est dans Modèles maladies.`));
+      `${avecT ? 'Tavelure : table de Mills. ' : ''}${avecC ? 'Colletotrichum : somme des valeurs de sévérité sur 3 jours. ' : ''}Calculés avec les prévisions Open-Meteo ; le détail est dans Maladies et ravageurs.`));
   }
   const resume = [b.passe.length && `${b.passe.length} station${b.passe.length > 1 ? 's' : ''}`, b.pheno.length && `${new Set(b.pheno.map((x: Any) => x.variete)).size} variété${new Set(b.pheno.map((x: Any) => x.variete)).size > 1 ? 's' : ''}`, b.maladies.length && `${b.maladies.length} lieu${b.maladies.length > 1 ? 'x' : ''}`].filter(Boolean).join(', ');
   const corps = `<!doctype html><html lang="fr"><body style="margin:0;background:#eef0f3">

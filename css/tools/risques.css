@@ -1,0 +1,47 @@
+/* SAM Carte des risques (tavelure, Colletotrichum) : stations colorées selon le risque prévu sur 7 jours */
+.tool-risques .hidden { display: none !important; }
+.tool-risques .ris-barre { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.tool-risques .ris-barre .mal-choix { margin-bottom: 10px; }
+.tool-risques .ris-apercu { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 10px; font-size: .86rem; font-weight: 600; color: var(--sam-muted, #5f6670); cursor: pointer; }
+.tool-risques .ris-note { margin: 0 0 10px; padding: 9px 12px; border-left: 4px solid #8a9099; border-radius: 6px; background: var(--sam-bg-soft, #f2f3f5); color: var(--sam-ink-2, #3a3f47); font-size: .88rem; line-height: 1.45; }
+.tool-risques .ris-note.is-apercu { border-left-color: #6d28d9; background: #f3eefe; }
+.tool-risques .ris-carte { height: max(420px, calc(100dvh - 380px)); border-radius: 10px; overflow: hidden; background: #eef0f3; font-family: var(--sam-font); }
+.tool-risques .mal-legende.ris-legende { margin: 12px 0 4px; }
+.tool-risques .mal-legende.ris-legende i { width: 13px; height: 13px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .2); }
+.tool-risques .mal-legende.ris-legende b { color: var(--sam-muted, #6b717b); font-weight: 600; }
+
+/* Stations sur la carte */
+.tool-risques .ris-marker { background: none; border: 0; }
+.tool-risques .ris-marker:focus { outline: none; }
+.tool-risques .ris-dot { display: block; box-sizing: border-box; width: 100%; height: 100%; border: 3px solid #fff; border-radius: 50%; background: var(--c); box-shadow: 0 1px 5px rgba(0, 0, 0, .4); transition: transform .15s ease; }
+.tool-risques .ris-marker:hover .ris-dot,
+.tool-risques .ris-marker:focus-visible .ris-dot { transform: scale(1.35); }
+.tool-risques .ris-marker:focus-visible .ris-dot { box-shadow: 0 0 0 3px #111827; }
+
+/* Infobulle (survol) et fiche (toucher) */
+.tool-risques .ris-tooltip,
+.tool-risques .ris-popup .leaflet-popup-content-wrapper { padding: 0; border: 0; border-radius: 12px; background: #fff; color: var(--sam-ink); box-shadow: 0 10px 28px rgba(17, 24, 39, .24); }
+.tool-risques .ris-popup .leaflet-popup-content { margin: 0; font-size: inherit; line-height: inherit; }
+.tool-risques .ris-tip { display: grid; gap: 5px; box-sizing: border-box; width: max-content; min-width: 200px; max-width: 290px; padding: 12px 14px; font-family: var(--sam-font); font-size: .84rem; line-height: 1.35; white-space: normal; }
+.tool-risques .ris-tip strong { font-size: 1rem; }
+.tool-risques .ris-popup .ris-tip strong { padding-right: 20px; }
+.tool-risques .ris-tip-sub { color: var(--sam-muted); }
+.tool-risques .ris-tip-niveau { justify-self: start; padding: 3px 10px; border-radius: 999px; background: var(--f); color: var(--t); font-weight: 700; box-shadow: inset 3px 0 0 var(--c); }
+.tool-risques .ris-tip-detail { color: var(--sam-ink-2); }
+.tool-risques .ris-tip-cta { margin-top: 3px; color: var(--sam-red-700); font-weight: 700; }
+.tool-risques .ris-ouvrir { margin-top: 6px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--sam-red-700); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+
+/* Liste des stations */
+.tool-risques .ris-liste { margin-top: 8px; overflow-x: auto; }
+.tool-risques .ris-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.tool-risques .ris-table th { text-align: left; padding: 8px; border-bottom: 1px solid var(--sam-line, #d8dce2); font-size: .78rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--sam-muted, #6b717b); }
+.tool-risques .ris-table td { padding: 7px 8px; border-bottom: 1px solid #eef0f3; white-space: nowrap; }
+.tool-risques .ris-lien { padding: 0; border: 0; background: none; font: inherit; font-weight: 650; color: var(--sam-ink, #1e2126); text-align: left; cursor: pointer; }
+.tool-risques .ris-lien:hover { color: var(--sam-red-700); text-decoration: underline; }
+.tool-risques .ris-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; background: var(--f); color: var(--t); font-size: .8rem; font-weight: 700; box-shadow: inset 3px 0 0 var(--c); }
+
+@media (max-width: 760px) {
+  .tool-risques .ris-carte { height: 380px; }
+  .tool-risques .ris-tip { max-width: min(290px, calc(100vw - 60px)); }
+  .tool-risques .ris-table td:first-child { white-space: normal; }
+}

@@ -10,7 +10,7 @@ const TEMPLATE = `
     <p>SAM — Sud Agro Météo est le service de SudExpé pour suivre la météo de vos parcelles et piloter l’irrigation. Il a trois rubriques, en haut de l’écran :</p>
     <ul class="aid-list">
       <li><a href="#/donnees"><strong>Données</strong></a> : les mesures des stations du réseau (températures, pluie, humidité, sondes du sol…), heure par heure, et les modèles RIMpro des stations abonnées.</li>
-      <li><a href="#/indicateurs"><strong>Outils SAM</strong></a> : indicateurs agroclimatiques, irrigation (programmation et bilan), modèles maladies (contaminations de tavelure) et suivi SudExpé (phénologie, tavelure, piégeage).</li>
+      <li><a href="#/indicateurs"><strong>Outils SAM</strong></a> : indicateurs agroclimatiques (dont les sommes de froid et de chaleur), irrigation (programmation et bilan), maladies et ravageurs (tavelure, Colletotrichum, suie et crottes de mouche, carpocapse, carte des risques) et suivi SudExpé (phénologie, tavelure, piégeage).</li>
       <li><a href="#/carte"><strong>Cartographie</strong></a> : la carte des stations ; touchez une station pour ouvrir ses données.</li>
     </ul>
   </section>
@@ -35,7 +35,7 @@ const TEMPLATE = `
 
   <section class="aid-card">
     <h2>Mon compte</h2>
-    ${q('Que comprend ma formule ?', '<p>Votre formule figure dans <a href="#/profil">Mon profil</a>. <strong>Météo</strong> : données des stations, cartographie et alertes gel sur mesure. <strong>Outils SAM</strong> : prévisions et indicateurs agroclimatiques, irrigation (programmation et bilan), modèles maladies et suivi SudExpé (phénologie, tavelure, piégeage). <strong>Complète</strong> : les deux. Pour changer de formule, écrivez à l’équipe SudExpé.</p>')}
+    ${q('Que comprend ma formule ?', '<p>Votre formule figure dans <a href="#/profil">Mon profil</a>. <strong>Météo</strong> : données des stations, cartographie et alertes gel sur mesure. <strong>Outils SAM</strong> : prévisions et indicateurs agroclimatiques, irrigation (programmation et bilan), maladies et ravageurs, et suivi SudExpé (phénologie, tavelure, piégeage). <strong>Complète</strong> : les deux. Pour changer de formule, écrivez à l’équipe SudExpé.</p>')}
     ${q('J’ai oublié mon mot de passe', '<p>Sur la page de connexion, touchez « Mot de passe oublié ? » et indiquez votre adresse : un lien arrive par mail pour en choisir un nouveau (pensez aux indésirables). Une fois connecté, vous le changez dans <a href="#/profil">Mon profil</a>.</p>')}
     ${q('Qu’est-ce que la double authentification ?', '<p>Une protection en plus du mot de passe : à chaque connexion, SAM demande un code à 6 chiffres affiché par une application de votre téléphone (Google Authenticator, Microsoft Authenticator…). Elle s’active dans <a href="#/profil">Mon profil</a>. Téléphone perdu ou changé : un administrateur SAM la retire de votre compte, puis vous la réactivez.</p>')}
     ${q('Revoir la visite guidée', '<p>La visite de la première connexion présente les stations, les données, chaque outil SAM et la cartographie. Relancez-la avec le bouton « Revoir la visite guidée », en bas de cette page ou dans <a href="#/profil">Mon profil</a>. Au clavier : flèches pour avancer ou reculer, Échap pour fermer.</p>')}

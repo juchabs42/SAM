@@ -15,7 +15,7 @@ const HUMECT_SEUIL = 50;
 const COUPURE_MAX = 4; // heures sèches qui n'interrompent pas une période humide
 const JOURS_PREVISION = 7;
 // Niveaux d'alerte du jour (somme des 3 derniers jours)
-const NIVEAUX = {
+export const NIVEAUX = {
   critique: { label: 'Période critique', court: 'Critique', teinte: 'fort', rang: 2 },
   vigilance: { label: 'Vigilance', court: 'Vigilance', teinte: 'moyen', rang: 1 },
   aucun: { label: 'Pas de risque', court: '', teinte: 'ok', rang: 0 }
@@ -97,7 +97,7 @@ function meteoPrevision(lieu) {
 }
 
 /** Périodes humides commencées par la pluie (coupures de moins de COUPURE_MAX + 1 h sèches ignorées), VDS et sévérité estimée. */
-function periodes(heures, debutMs) {
+export function periodes(heures, debutMs) {
   const maintenant = Date.now();
   const res = [];
   let ep = null;
@@ -121,7 +121,7 @@ function periodes(heures, debutMs) {
   return res;
 }
 /** Niveau d'alerte de chaque jour : somme des VDS du jour et des 2 jours précédents (VDS compté le jour où la période commence). */
-function joursAlerte(liste, debut, fin) {
+export function joursAlerte(liste, debut, fin) {
   const parJour = new Map();
   liste.forEach(p => parJour.set(p.jour, Math.max(parJour.get(p.jour) || 0, p.vds)));
   const jours = [];
