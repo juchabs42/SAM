@@ -2,7 +2,7 @@
 // 1) Périodes humides commencées par la pluie (≥ 0,2 mm ; coupures de moins de 5 h sèches ignorées).
 // 2) Valeur de sévérité de chaque période (VDS, 0 à 2 par pas de 0,5) selon sa durée et sa température
 //    moyenne : table de Katsurayama et Boneti (Epagri, 2006), système d'avertissement de la tache de Gala.
-// 3) Chaque jour, somme des VDS des 3 derniers jours (SVDS) : 0,5 à 2 = attention, ≥ 2,5 = période critique.
+// 3) Chaque jour, somme des VDS des 3 derniers jours (SVDS) : 0,5 à 2 = vigilance, ≥ 2,5 = période critique.
 // Sévérité estimée de chaque période, pour le détail : Crusius et al. (Fitopatologia Brasileira, 2002)
 //   Y = 0,00145 · (T − 13)^1,78 · (34,01 − T)^1,09 · 25 / (1 + 14 · e^(−0,137 · W)).
 // Humectation : station = capteur d'humectation (≥ 50 %) ou pluie ; lieu = probabilité d'humectation
@@ -17,10 +17,10 @@ const JOURS_PREVISION = 7;
 // Niveaux d'alerte du jour (somme des 3 derniers jours)
 const NIVEAUX = {
   critique: { label: 'Période critique', court: 'Critique', teinte: 'fort', rang: 2 },
-  attention: { label: 'Attention', court: 'Attention', teinte: 'moyen', rang: 1 },
+  vigilance: { label: 'Vigilance', court: 'Vigilance', teinte: 'moyen', rang: 1 },
   aucun: { label: 'Pas de risque', court: '', teinte: 'ok', rang: 0 }
 };
-const niveauDe = svds => (svds >= 2.5 ? 'critique' : svds >= 0.5 ? 'attention' : 'aucun');
+const niveauDe = svds => (svds >= 2.5 ? 'critique' : svds >= 0.5 ? 'vigilance' : 'aucun');
 /** Valeur de sévérité d'une période (Katsurayama et Boneti 2006) : durée d'humectation (h) × température moyenne (°C). */
 export function vds(heures, t) {
   if (t == null || heures < 10 || t < 8) return 0;
@@ -299,11 +299,11 @@ export async function mount(root, ctx) {
     const nb = niv => passes.filter(j => j.niveau === niv).length;
     const tuileSaison = res.sansCapteur
       ? { titre: `Saison ${res.annee}`, valeur: 'Pas de calcul', detail: 'Station sans capteur d’humectation' }
-      : { titre: `Saison ${res.annee}`, valeurHtml: nb('critique') + nb('attention')
-        ? htmlCompteurs([{ n: nb('critique'), label: nb('critique') > 1 ? 'jours critiques' : 'jour critique', teinte: 'fort' }, { n: nb('attention'), label: nb('attention') > 1 ? 'jours d’attention' : 'jour d’attention', teinte: 'moyen' }])
+      : { titre: `Saison ${res.annee}`, valeurHtml: nb('critique') + nb('vigilance')
+        ? htmlCompteurs([{ n: nb('critique'), label: nb('critique') > 1 ? 'jours critiques' : 'jour critique', teinte: 'fort' }, { n: nb('vigilance'), label: nb('vigilance') > 1 ? 'jours de vigilance' : 'jour de vigilance', teinte: 'moyen' }])
         : 'Aucun jour à risque', detail: `Du ${formatDate(res.debut)} au ${formatDate(passes.length ? passes[passes.length - 1].jour : res.fin)}` };
     byId('colTuiles').innerHTML = htmlTuiles([tuileAuj, tuilePrev, tuileSaison]);
-    byId('colLegende').innerHTML = htmlLegende([{ label: 'Période critique', teinte: 'fort' }, { label: 'Attention', teinte: 'moyen' }], Boolean(res.lieuPrev));
+    byId('colLegende').innerHTML = htmlLegende([{ label: 'Période critique', teinte: 'fort' }, { label: 'Vigilance', teinte: 'moyen' }], Boolean(res.lieuPrev));
 
     // Frise : jours consécutifs de même niveau regroupés (passé et prévisions séparés)
     const blocs = [];
@@ -336,13 +336,13 @@ export async function mount(root, ctx) {
     // Explication (repliée)
     byId('colInfo').innerHTML = htmlInfo('Comment lire ce graphique ?', [
       { titre: 'Période', texte: `Saison ${res.annee} : du ${formatDate(res.debut)} au ${formatDate(res.fin)}${res.lieuPrev ? ', puis les 7 prochains jours (zone bleutée à droite de la ligne « Aujourd’hui »)' : ''}. Les saisons précédentes se choisissent au-dessus du graphique.` },
-      { titre: 'Lecture', texte: 'En haut, le niveau de risque de chaque jour : orange, attention ; rouge, période critique, où une protection est conseillée. Hachuré, c’est une prévision. En bas, la pluie de chaque jour. Glissez sur le graphique pour zoomer, double-cliquez pour revenir. Touchez un bloc pour le détail.' },
+      { titre: 'Lecture', texte: 'En haut, le niveau de risque de chaque jour : orange, vigilance ; rouge, période critique, où une protection est conseillée. Hachuré, c’est une prévision. En bas, la pluie de chaque jour. Glissez sur le graphique pour zoomer, double-cliquez pour revenir. Touchez un bloc pour le détail.' },
       { titre: 'Données', texte: res.note },
       { titre: 'Méthode', html: `Chaque période où le feuillage reste mouillé après une pluie (au moins 0,2 mm ; les coupures de moins de ${COUPURE_MAX + 1} h sèches sont ignorées) reçoit une valeur de sévérité selon sa durée et sa température moyenne :
         <table class="mal-table"><thead><tr><th>Température moyenne</th><th>10 à 20 h mouillé</th><th>plus de 20 h</th></tr></thead>
         <tbody><tr><td>8 à 12 °C</td><td>0</td><td>0,5</td></tr><tr><td>12 à 15 °C</td><td>0,5</td><td>1</td></tr><tr><td>15 à 18 °C</td><td>1</td><td>1,5</td></tr><tr><td>plus de 18 °C</td><td>1,5</td><td>2</td></tr></tbody></table>
         Moins de 10 h mouillé ou moins de 8 °C : 0. Chaque jour, SAM additionne les valeurs des 3 derniers jours.` },
-      { titre: 'Seuils', texte: 'Somme de 0,5 à 2 : attention. Somme de 2,5 ou plus : période critique, une protection est conseillée. C’est le système d’avertissement utilisé pour les vergers de Gala du sud du Brésil (Agroalertas, Epagri).' },
+      { titre: 'Seuils', texte: 'Somme de 0,5 à 2 : vigilance. Somme de 2,5 ou plus : période critique, une protection est conseillée. C’est le système d’avertissement utilisé pour les vergers de Gala du sud du Brésil (Agroalertas, Epagri).' },
       { titre: 'Repères', html: `L’infection est possible de 14 à 32 °C, avec un optimum vers 24 °C ; il faut environ 2 h de feuillage mouillé à 30 °C et 32 h à 16 °C. Pour chaque période, le détail donne aussi la sévérité estimée :<span class="mal-formule">Y = 0,00145 · (T − 13)<sup>1,78</sup> · (34,01 − T)<sup>1,09</sup> · 25 / (1 + 14 · e<sup>−0,137 · W</sup>)</span>T : température moyenne pendant l’humectation (°C) ; W : durée d’humectation (h).` },
       { titre: 'Sources', texte: 'Katsurayama et Boneti (Epagri, 2006), système de prévision de la tache foliaire de Gala ; Crusius et al., « Epidemiology of apple leaf spot », Fitopatologia Brasileira (2002).' }
     ]);
