@@ -111,7 +111,8 @@ as $$
   where a.actif and a.mesure and (a.par_mail or a.par_notification)
     and m.t_air <= a.seuil
     and (a.derniere_alerte_mesure is null or a.derniere_alerte_mesure < now() - interval '12 hours')
-    and sam_private.voit_meteo(a.user_id, s.id);
+    and sam_private.voit_meteo(a.user_id, s.id)
+    and sam_private.gel_mois_ok(a.user_id); -- alertes_gel_mois.sql
 $$;
 
 create or replace function public.sam_alertes_gel_prevision()

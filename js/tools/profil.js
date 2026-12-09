@@ -1,7 +1,7 @@
 // Mon profil : informations personnelles du compte, mot de passe, double authentification,
 // déconnexion.
 import { updatePassword, authErrorMessage } from '../core/auth.js';
-import { escapeHtml } from '../core/util.js';
+import { escapeHtml, storage } from '../core/util.js';
 import { searchPlaces, placeLabel } from '../core/places.js';
 
 const FIELDS = [
@@ -30,7 +30,14 @@ const TEMPLATE = `
     </div>
   </section>
 
-  <section class="pro-card">
+  <nav class="pro-onglets" role="tablist" aria-label="Mon profil">
+    <button type="button" role="tab" data-onglet="compte">Mes informations</button>
+    <button type="button" role="tab" data-onglet="bulletin">Bulletin hebdomadaire</button>
+    <button type="button" role="tab" data-onglet="gel">Alertes gel</button>
+    <button type="button" role="tab" data-onglet="mfa">Double authentification</button>
+  </nav>
+
+  <section class="pro-card" data-panneau="compte">
     <header class="pro-card-head">
       <h2>Mes informations</h2>
       <p>Elles permettent à l’équipe SudExpé de savoir qui utilise SAM. Seuls vous et les administrateurs SAM les voient.</p>
@@ -46,7 +53,7 @@ const TEMPLATE = `
     </form>
   </section>
 
-  <section class="pro-card">
+  <section class="pro-card" data-panneau="compte">
     <header class="pro-card-head">
       <h2>Mot de passe</h2>
       <p>8 caractères au moins. Vous resterez connecté sur cet appareil.</p>
@@ -63,15 +70,7 @@ const TEMPLATE = `
     </form>
   </section>
 
-  <section class="pro-card" id="proGelCard">
-    <header class="pro-card-head">
-      <h2>Alertes gel</h2>
-      <p id="proGelIntro">Deux alertes possibles par station : le soir vers 18 h si la prévision de la nuit descend sous votre seuil, et la nuit dès qu’une mesure de la station passe sous le seuil. Par notification sur votre téléphone et par mail.</p>
-    </header>
-    <div id="proGel" aria-live="polite"><p class="pro-muted">Chargement…</p></div>
-  </section>
-
-  <section class="pro-card" id="proBulCard" hidden>
+  <section class="pro-card" id="proBulCard" data-panneau="bulletin" hidden>
     <header class="pro-card-head pro-bul-head">
       <div>
         <h2>Bulletin hebdomadaire <span class="pro-badge is-admin">Conseiller</span></h2>
@@ -81,7 +80,15 @@ const TEMPLATE = `
     <div id="proBul" aria-live="polite"><p class="pro-muted">Chargement…</p></div>
   </section>
 
-  <section class="pro-card" id="proMfaCard">
+  <section class="pro-card" id="proGelCard" data-panneau="gel">
+    <header class="pro-card-head">
+      <h2>Alertes gel</h2>
+      <p id="proGelIntro">Deux alertes possibles par station : le soir vers 18 h si la prévision de la nuit descend sous votre seuil, et la nuit dès qu’une mesure de la station passe sous le seuil. Par notification sur votre téléphone et par mail.</p>
+    </header>
+    <div id="proGel" aria-live="polite"><p class="pro-muted">Chargement…</p></div>
+  </section>
+
+  <section class="pro-card" id="proMfaCard" data-panneau="mfa">
     <header class="pro-card-head">
       <h2>Double authentification</h2>
       <p>En plus du mot de passe, un code à 6 chiffres donné par une application de votre téléphone (Google Authenticator, Microsoft Authenticator…) est demandé à chaque connexion. Un mot de passe volé ne suffit plus pour entrer. Recommandée pour les comptes admin et full admin.</p>
@@ -98,6 +105,27 @@ export async function mount(root, ctx) {
   root.innerHTML = TEMPLATE;
   const $ = id => root.querySelector(`#${id}`);
   const user = ctx.user;
+
+  // Onglets : Mes informations (avec le mot de passe), Bulletin, Alertes gel, Double authentification
+  const onglets = [...root.querySelectorAll('.pro-onglets [data-onglet]')];
+  let onglet = storage.get('profil.onglet', 'compte');
+  function majOnglets() {
+    const dispo = id => id === 'compte' || [...root.querySelectorAll(`[data-panneau="${id}"]`)].some(el => !el.hidden);
+    onglets.forEach(b => { b.hidden = !dispo(b.dataset.onglet); });
+    if (!dispo(onglet)) onglet = 'compte';
+    onglets.forEach(b => {
+      const on = b.dataset.onglet === onglet;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    root.querySelectorAll('[data-panneau]').forEach(el => el.classList.toggle('is-cache', el.dataset.panneau !== onglet));
+  }
+  onglets.forEach(b => b.addEventListener('click', () => {
+    onglet = b.dataset.onglet;
+    storage.set('profil.onglet', onglet);
+    majOnglets();
+  }));
+  majOnglets();
 
   function setMessage(id, text, isError = false) {
     $(id).textContent = text;
@@ -321,7 +349,8 @@ export async function mount(root, ctx) {
   const fmtSeuil = v => `${String(Number(v)).replace('.', ',').replace('-', '−')} °C`;
   const pushPossible = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const iphoneSansAppli = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !window.matchMedia('(display-mode: standalone)').matches;
-  let gelState = { alertes: [], stations: [], abonne: false };
+  let gelState = { alertes: [], stations: [], abonne: false, mois: [2, 3, 4] };
+  const MOIS_GEL = ['Janv.', 'Févr.', 'Mars', 'Avr.', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
 
   const b64 = s => {
     const pad = '='.repeat((4 - (s.length % 4)) % 4);
@@ -339,11 +368,13 @@ export async function mount(root, ctx) {
     // Alertes gel : partie météo de la formule seulement
     if (!supa || !ctx.voitStations) { $('proGelCard').hidden = true; return; }
     if (!ctx.voitOutils) $('proGelIntro').textContent = 'Une alerte dès qu’une mesure de la station passe sous votre seuil, par notification sur votre téléphone et par mail. L’alerte du soir sur la prévision de la nuit fait partie des Outils SAM (formule Complète).';
-    const [alertes, , sub] = await Promise.all([
+    const [alertes, , sub, prof] = await Promise.all([
       supa.from('alertes_gel').select('*').eq('user_id', ctx.user?.id).order('cree_le'),
       ctx.stations.store.load().catch(() => []),
-      abonnementActuel().catch(() => null)
+      abonnementActuel().catch(() => null),
+      supa.from('profils').select('alertes_gel_mois').eq('id', ctx.user?.id).maybeSingle()
     ]);
+    if (Array.isArray(prof?.data?.alertes_gel_mois)) gelState.mois = prof.data.alertes_gel_mois.map(Number);
     if (ctx.scope.disposed) return;
     if (alertes.error) { $('proGelCard').hidden = true; return; }
     gelState.alertes = alertes.data || [];
@@ -370,6 +401,11 @@ export async function mount(root, ctx) {
         : `<p class="pro-status"><span class="pro-dot" aria-hidden="true"></span>Notifications pas encore activées sur cet appareil</p>
            ${Notification.permission === 'denied' ? '<p class="pro-muted">Les notifications de SAM sont bloquées dans les réglages du navigateur : autorisez-les pour ce site, puis revenez ici.</p>' : ''}`;
     gelBox.innerHTML = `
+      <fieldset class="pro-gel-mois">
+        <legend>Mois où je reçois les alertes</legend>
+        <div class="pro-gel-mois-liste">${MOIS_GEL.map((m, i) => `<label class="${gelState.mois.includes(i + 1) ? 'is-on' : ''}"><input type="checkbox" data-mois-gel="${i + 1}"${gelState.mois.includes(i + 1) ? ' checked' : ''}><span>${m}</span></label>`).join('')}</div>
+        <p class="pro-muted">${gelState.mois.length ? 'Hors de ces mois, aucune alerte ne part, par exemple pendant la dormance des arbres.' : 'Aucun mois coché : vous ne recevez aucune alerte gel.'}</p>
+      </fieldset>
       ${alertes.length ? `<ul class="pro-gel-liste">${alertes.map(a => `
         <li data-alerte="${escapeHtml(a.id)}">
           <div class="pro-gel-titre"><strong>${escapeHtml(nom(a.station_id))}</strong><span>seuil ${escapeHtml(fmtSeuil(a.seuil))}</span></div>
@@ -453,6 +489,15 @@ export async function mount(root, ctx) {
     if (button.isConnected) button.disabled = false;
   });
   gelBox.addEventListener('change', async event => {
+    const moisInput = event.target.closest('input[data-mois-gel]');
+    if (moisInput) {
+      const avant = gelState.mois;
+      const n = Number(moisInput.dataset.moisGel);
+      gelState.mois = (moisInput.checked ? [...avant, n] : avant.filter(m => m !== n)).sort((a, b) => a - b);
+      const { error } = await supa.from('profils').upsert({ id: ctx.user.id, alertes_gel_mois: gelState.mois }, { onConflict: 'id' });
+      if (error) { gelState.mois = avant; return renderGel(`Enregistrement impossible : ${error.message}`, true); }
+      return renderGel('Mois des alertes enregistrés.');
+    }
     const input = event.target.closest('input[data-champ]');
     if (!input) return;
     const id = input.closest('[data-alerte]').dataset.alerte;
@@ -461,7 +506,7 @@ export async function mount(root, ctx) {
     const a = gelState.alertes.find(x => String(x.id) === id);
     if (a) a[input.dataset.champ] = input.checked;
   });
-  chargerGel();
+  chargerGel().finally(majOnglets);
 
   // ---------------------------------------------------------------------------
   // Bulletin hebdomadaire (conseillers et admins) : table bulletin_abonnements,
@@ -631,7 +676,7 @@ export async function mount(root, ctx) {
       renderBulletin(`Impossible : ${error.message || error}`, true);
     }
   });
-  chargerBulletin();
+  chargerBulletin().finally(majOnglets);
 
   // Essai d'activation abandonné en quittant la page : rien ne reste en attente.
   ctx.scope.add(() => { if (enrolling) mfa?.unenroll({ factorId: enrolling }).catch(() => {}); });
