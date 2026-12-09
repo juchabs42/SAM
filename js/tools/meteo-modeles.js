@@ -43,9 +43,12 @@ const memoriser = (cle, promesse) => {
 };
 const coord = v => Number(v).toFixed(4);
 
-/** Heures passées d'un lieu (archives des prévisions Open-Meteo), du jour `debut` au jour `fin` inclus. */
+/**
+ * Heures passées d'un lieu (archives des prévisions Open-Meteo), en temps universel : de la veille de `debut`
+ * (pour avoir le jour `debut` entier à l'heure de Paris) au jour `fin`. Les jours se lisent avec jourParis.
+ */
 export function meteoPasse(lieu, debut, fin, champs = ['t']) {
-  const params = new URLSearchParams({ latitude: coord(lieu.latitude), longitude: coord(lieu.longitude), start_date: debut, end_date: fin, hourly: champs.map(c => VARIABLES[c]).join(','), timezone: 'UTC', timeformat: 'unixtime' });
+  const params = new URLSearchParams({ latitude: coord(lieu.latitude), longitude: coord(lieu.longitude), start_date: addDaysISO(debut, -1), end_date: fin, hourly: champs.map(c => VARIABLES[c]).join(','), timezone: 'UTC', timeformat: 'unixtime' });
   return memoriser(`p|${params}`, async () => heuresDe((await lireJson([
     `https://historical-forecast-api.open-meteo.com/v1/forecast?${params}`,
     `https://api.open-meteo.com/v1/forecast?${params}`

@@ -188,7 +188,7 @@ export async function mount(root, ctx) {
     if (mesures) {
       const r = completer(mesures, histo, b.date, finMesures);
       heures = r.heures; completes = r.completes;
-    } else heures = histo;
+    } else heures = histo.filter(h => { const j = jourParis(h.ms); return j >= b.date && j <= finMesures; });
     const prevues = (prev || []).filter(h => { const j = jourParis(h.ms); return j >= auj && j <= finSaison; });
     const jours = joursTemperature([...heures, ...prevues]);
 

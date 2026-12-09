@@ -185,7 +185,7 @@ export async function mount(root, ctx) {
         const brutes = finMesures >= c.date ? await meteoPasse(lieu, c.date, finMesures, ['t', 'pluie', 'lwp']) : [];
         passees = brutes.map(h => ({ ms: h.ms, humide: h.pluie > 0 || (h.lwp != null && h.lwp >= HUMECT_SEUIL), pluie: h.pluie }));
         if (enCours) lieuPrev = lieu;
-        note = `${placeLabel(lieu)} : données heure par heure d’Open-Meteo (modèles météo, pas de mesure sur place). Feuillage mouillé quand la probabilité d’humectation dépasse ${HUMECT_SEUIL} % ou qu’il pleut.`;
+        note = `${placeLabel(lieu)} : données heure par heure d’Open-Meteo (modèles météo, pas de mesure sur place). Feuillage mouillé quand la probabilité d’humectation dépasse ${HUMECT_SEUIL} % ou qu’il pleut. Les heures humides estimées par un modèle météo s’additionnent plus vite que celles d’un capteur placé dans le verger : le seuil peut être atteint plus tôt qu’avec une station équipée.`;
       }
     } catch (e) {
       if (!encore()) return;
