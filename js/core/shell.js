@@ -11,7 +11,7 @@ import { startTour, maybeStartTour } from './visite.js';
 import { stationStore, stationState, stationToWatch, GROUP_MAX } from './stations.js';
 import { storage, debounce, escapeHtml, formatDateShort, loadScript, loadCss, VENDOR, isISODate, todayISO } from './util.js';
 
-const APP_VERSION = '2026-12-10.2';
+const APP_VERSION = '2026-12-10.3';
 
 export const TOOLS = [
   { id: 'indicateurs', title: 'SAM Indicateurs agroclimatiques', tab: 'Indicateurs', icon: 'toolIndicateurs' },
@@ -23,6 +23,9 @@ export const TOOLS = [
   { id: 'colletotrichum', title: 'SAM Colletotrichum', tab: 'Colletotrichum', icon: 'toolTavelure' },
   { id: 'carpocapse', title: 'SAM Carpocapse', tab: 'Carpocapse', icon: 'toolPiegeage' },
   // Carte des risques : comptes qui voient les stations (et administrateurs)
+  { id: 'pulve-reglage', title: 'SAM Réglage du pulvérisateur', tab: 'Réglage du pulvé', icon: 'toolIrrigation' },
+  { id: 'pulve-cout', title: 'SAM Coût de traitement', tab: 'Coût de traitement', icon: 'toolIrrigation' },
+  { id: 'pulve-conditions', title: 'SAM Conditions d’application', tab: 'Conditions d’application', icon: 'toolIrrigation' },
   { id: 'risques', title: 'SAM Carte des risques', tab: 'Carte des risques', icon: 'toolTavelure', stations: true },
   { id: 'phenologie', title: 'SAM Suivi phénologique', tab: 'Phénologie', icon: 'toolPheno', admin: true },
   { id: 'tavelure', title: 'SAM Tavelure', tab: 'Tavelure', icon: 'toolTavelure', admin: true },
@@ -34,6 +37,7 @@ const GROUPS = [
   { id: 'indicateurs', card: 'Indicateurs <br>agro&shy;clima&shy;tiques', img: 'indicateurs', tools: ['indicateurs', 'cumuls'] },
   { id: 'irrigation', card: 'Irrigation', img: 'irrigation', tools: ['irrigation', 'pilotage'] },
   { id: 'maladies', card: 'Maladies <br>et ravageurs', img: 'tavelure', tools: ['maladies', 'colletotrichum', 'carpocapse', 'risques'] },
+  { id: 'pulve', card: 'Pulvéri&shy;sation', img: 'pulve', tools: ['pulve-reglage', 'pulve-cout', 'pulve-conditions'] },
   { id: 'suivi', card: 'Suivi <br>SudExpé', img: 'suivi', tools: ['phenologie', 'piegeage', 'tavelure'] }
 ];
 const groupOf = toolId => GROUPS.find(g => g.tools.includes(toolId)) || null;

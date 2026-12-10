@@ -749,32 +749,17 @@ export async function mount(root, ctx) {
   }
   // Repères de lecture des tensiomètres (notice des sondes Watermark, AgroRessources 2026, § 9)
   function infosSondes(specs) {
-    const tensio = specs.some(sp => /^tensio-/.test(sp.seuils || ''));
-    const capa = specs.some(sp => sp.seuils === 'capa');
-    if (!tensio && !capa) return '';
-    const tuiles = [];
-    if (tensio) {
-      tuiles.push(`<details class="don-card don-infos"><summary>Comprendre les valeurs des tensiomètres</summary>
-        <table class="don-infos-table"><thead><tr><th>Tension</th><th>Signification</th></tr></thead><tbody>
-          <tr><td>0 à 10 cb</td><td>Sol saturé, risque d’asphyxie des racines</td></tr>
-          <tr><td>10 à 20 cb</td><td>Sol ressuyé</td></tr>
-          <tr><td>20 à 50 cb</td><td>Confort hydrique</td></tr>
-          <tr><td>50 à 100 cb</td><td>Situation variable selon la texture du sol</td></tr>
-          <tr><td>100 à 200 cb</td><td>Réservoir du sol fortement vidé</td></tr>
-        </tbody></table>
-        <p><strong>Lire la tendance.</strong> Une valeur isolée ne suffit pas : c’est l’évolution sur plusieurs jours qui compte. Une courbe qui monte : le sol se dessèche ; qui descend : il se réhumecte après une pluie ou une irrigation. La vitesse de montée renseigne sur la consommation d’eau de la culture.</p>
-        <p><strong>Goutte-à-goutte.</strong> On cherche des tensions régulières aux deux profondeurs : les apports compensent alors la consommation. <strong>Aspersion.</strong> Vérifiez que la tension baisse aussi en profondeur : sinon, l’eau n’est pas descendue jusqu’à la sonde.</p>
-        <p><strong>Plusieurs sondes.</strong> Une sonde seule peut se tromper (goutteur bouché, arbre peu représentatif) : on suit la médiane des 3 sondes d’une même profondeur.</p>
-        <p class="don-infos-source">Repères généraux pour des sondes Watermark, à adapter à votre sol et à votre culture. Source : notice des sondes Watermark, AgroRessources (2026), § 9 « Comprendre et interpréter les valeurs ».</p>
-      </details>`);
-    }
-    if (capa) {
-      tuiles.push(`<details class="don-card don-infos"><summary>Comprendre les valeurs des sondes capacitives</summary>
-        <p>Une sonde capacitive mesure la teneur en eau du sol (en %). Contrairement à la tension, cette valeur dépend beaucoup du type de sol : il n’y a pas de seuils valables partout.</p>
-        <p>Repérez sur vos courbes la valeur atteinte 1 à 2 jours après une forte pluie (sol ressuyé) et celle à laquelle vous déclenchez habituellement l’irrigation, puis enregistrez-les avec le bouton « Mes seuils ».</p>
-      </details>`);
-    }
-    return tuiles.join('');
+    if (!specs.some(sp => /^tensio-/.test(sp.seuils || ''))) return '';
+    return `<details class="don-card don-infos"><summary>Comprendre les valeurs des tensiomètres</summary>
+      <table class="don-infos-table"><thead><tr><th>Tension</th><th>Signification</th></tr></thead><tbody>
+        <tr><td>0 à 10 cb</td><td>Sol saturé, risque d’asphyxie des racines</td></tr>
+        <tr><td>10 à 20 cb</td><td>Sol ressuyé</td></tr>
+        <tr><td>20 à 50 cb</td><td>Confort hydrique</td></tr>
+        <tr><td>50 à 100 cb</td><td>Situation variable selon la texture du sol</td></tr>
+        <tr><td>100 à 200 cb</td><td>Réservoir du sol fortement vidé</td></tr>
+      </tbody></table>
+      <p class="don-infos-source">Source : notice des sondes Watermark, AgroRessources (2026), § 9 « Comprendre et interpréter les valeurs ».</p>
+    </details>`;
   }
   const seuilsPlugin = {
     id: 'samSeuils',

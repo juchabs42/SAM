@@ -1,0 +1,55 @@
+/* SAM Pulvérisation : réglage du pulvérisateur, coût de traitement, conditions d'application */
+.tool-pulve .hidden { display: none !important; }
+.tool-pulve .pul-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+.tool-pulve .pul-bloc h4 { margin: 0 0 4px; font-size: 1rem; }
+.tool-pulve .pul-bloc > p { margin: 0 0 12px; font-size: .9rem; color: var(--sam-muted, #5f6670); }
+.tool-pulve .pul-champs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 14px; }
+.tool-pulve label.pul-champ { display: grid; gap: 4px; font-size: .84rem; font-weight: 600; color: var(--sam-ink-2, #3a3f47); }
+.tool-pulve .pul-champ span { display: flex; align-items: center; gap: 6px; font-weight: 500; color: var(--sam-muted, #5f6670); }
+.tool-pulve input[type="text"], .tool-pulve select { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--sam-line, #d8dce2); border-radius: 8px; background: #fff; font: inherit; color: inherit; box-sizing: border-box; }
+.tool-pulve .pul-champ input { max-width: 110px; }
+.tool-pulve .pul-buse { display: grid; grid-template-columns: 70px 1fr 36px; gap: 8px; align-items: center; margin-bottom: 8px; }
+.tool-pulve .pul-buse button, .tool-pulve .pul-lien { border: 0; background: none; font: inherit; cursor: pointer; }
+.tool-pulve .pul-buse button { width: 36px; height: 36px; border-radius: 8px; color: var(--sam-muted); font-size: 1.2rem; }
+.tool-pulve .pul-buse button:hover { background: #f1f2f4; color: var(--sam-red-700); }
+.tool-pulve .pul-lien { padding: 4px 0; color: #2b79c2; font-weight: 650; text-decoration: underline; }
+.tool-pulve .pul-radios { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.tool-pulve .pul-radios label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--sam-line, #d8dce2); border-radius: 999px; font-size: .88rem; cursor: pointer; }
+.tool-pulve .pul-radios input { accent-color: var(--sam-red-700); }
+.tool-pulve .pul-radios label:has(input:checked) { border-color: var(--sam-red-700); background: #fdf0f1; font-weight: 650; }
+.tool-pulve .pul-section { margin-top: 18px; }
+.tool-pulve .pul-table-wrap { overflow-x: auto; }
+.tool-pulve table.pul-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.tool-pulve .pul-table th, .tool-pulve .pul-table td { padding: 7px 10px; border-bottom: 1px solid #eef0f3; text-align: right; white-space: nowrap; }
+.tool-pulve .pul-table th:first-child, .tool-pulve .pul-table td:first-child { text-align: left; }
+.tool-pulve .pul-table thead th { font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; color: var(--sam-muted); }
+.tool-pulve .pul-table tr.is-opt td { background: #f1f8f1; }
+.tool-pulve .pul-table tr.is-cible td { font-weight: 700; }
+.tool-pulve .pul-table tr.is-ideal td { background: #dff0df; }
+.tool-pulve .pul-legende { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; font-size: .84rem; color: var(--sam-muted); }
+.tool-pulve .pul-legende i { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border-radius: 3px; }
+.tool-pulve details.pul-aide { margin-top: 10px; border: 1px solid #eef0f3; border-radius: 10px; }
+.tool-pulve details.pul-aide summary { padding: 10px 14px; font-weight: 650; cursor: pointer; }
+.tool-pulve details.pul-aide > div { padding: 0 14px 14px; font-size: .9rem; }
+.tool-pulve details.pul-aide ol { margin: 6px 0 10px; padding-left: 20px; }
+.tool-pulve .pul-calc { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.tool-pulve .pul-calc output { font-weight: 700; padding: 8px 0; }
+/* Conditions d'application */
+.tool-pulve .pul-jour { margin-top: 16px; }
+.tool-pulve .pul-jour h4 { margin: 0 0 6px; font-size: .98rem; }
+.tool-pulve .pul-jour h4::first-letter { text-transform: uppercase; }
+.tool-pulve .pul-cond small { font-weight: 500; color: var(--sam-muted); }
+.tool-pulve table.pul-cond { width: 100%; border-collapse: separate; border-spacing: 2px; font-size: .86rem; table-layout: fixed; }
+.tool-pulve .pul-cond th { font-size: .76rem; font-weight: 650; color: var(--sam-muted); text-align: center; }
+.tool-pulve .pul-cond th:first-child, .tool-pulve .pul-cond td:first-child { width: 86px; text-align: left; font-weight: 650; color: var(--sam-ink-2); background: none; }
+.tool-pulve .pul-cond td { padding: 6px 2px; border-radius: 5px; text-align: center; font-variant-numeric: tabular-nums; }
+.tool-pulve .pul-cond td.n-ok { background: #e3f2e3; color: #1f5f22; }
+.tool-pulve .pul-cond td.n-moyen { background: #fdebd3; color: #8a4a00; }
+.tool-pulve .pul-cond td.n-fort { background: #fde3e1; color: #8f1115; font-weight: 700; }
+.tool-pulve .pul-cond td.n-passe { background: #f3f4f6; color: #9aa1aa; }
+.tool-pulve .pul-cond tr.pul-synthese td:not(:first-child) { height: 16px; padding: 0; }
+@media (max-width: 760px) {
+  .tool-pulve .pul-cond { font-size: .74rem; border-spacing: 1px; }
+  .tool-pulve .pul-cond th:first-child, .tool-pulve .pul-cond td:first-child { width: 46px; }
+  .tool-pulve .pul-cond small { display: none; }
+}
