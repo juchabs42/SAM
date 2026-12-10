@@ -6,7 +6,7 @@ import { BUSES, debitBuse } from './pulve-buses.js';
 import { htmlTuiles, htmlInfo } from './maladies-vue.js';
 
 const nf = (v, d = 0) => (v == null || !Number.isFinite(v) ? '—' : v.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }));
-const nombre = v => { const x = Number(String(v ?? '').trim().replace(',', '.')); return String(v ?? '').trim() === '' || !Number.isFinite(x) ? null : x; };
+const nombre = v => { const x = Number(String(v ?? '').replace(/[^\d,.-]/g, '').replace(',', '.')); return String(v ?? '').trim() === '' || !Number.isFinite(x) ? null : x; };
 const GAMMES = [...new Set(BUSES.map(b => b.gamme))];
 const OPTIONS = '<option value="">Type de buse…</option>' + GAMMES.map(g => `<optgroup label="${escapeHtml(g)}">${BUSES.filter(b => b.gamme === g).map(b => `<option value="${b.id}">${escapeHtml(`${b.gamme} · ${b.couleur}`)}</option>`).join('')}</optgroup>`).join('');
 
@@ -29,6 +29,7 @@ const TEMPLATE = `
           <label class="pul-champ">Vitesse d’avancement<span><input type="text" inputmode="decimal" data-p="vitesse"> km/h</span></label>
           <label class="pul-champ">Largeur entre les rangs<span><input type="text" inputmode="decimal" data-p="largeur"> m</span></label>
         </div>
+        <button type="button" class="primary-button pul-voir" id="pulVoir">Voir les résultats</button>
         <details class="pul-aide"><summary>Mesurer ma vitesse réelle</summary><div>
           <p>La vitesse affichée par le tracteur n’est pas toujours juste. Avec un chronomètre :</p>
           <ol><li>Placez deux repères au sol, par exemple à 100 m l’un de l’autre.</li><li>Moteur au régime donnant 540 tr/min à la prise de force, tracteur lancé, déclenchez le chronomètre quand la roue avant passe le premier repère, arrêtez-le au second.</li></ol>
@@ -78,12 +79,16 @@ export async function mount(root, ctx) {
     const m = nombre(etat.mouillage); const v = nombre(etat.vitesse); const l = nombre(etat.largeur);
     const res = $('pulRes');
     if (!choisies.length || !(v > 0) || !(l > 0)) {
-      res.innerHTML = '<div class="empty-state">Renseignez vos buses, la vitesse d’avancement et la largeur entre les rangs pour voir le débit et le mouillage à chaque pression.</div>';
+      res.innerHTML = `<div class="empty-state">Pour voir les résultats, il manque : ${[!choisies.length && 'le nombre et le type de vos buses', !(v > 0) && 'la vitesse d’avancement', !(l > 0) && 'la largeur entre les rangs'].filter(Boolean).join(', ')}.</div>`;
       return;
     }
     // Pressions communes à toutes les buses, et plage optimale commune
     const pressions = [...new Set(choisies.flatMap(c => c.buse.points.map(p => p[0])))].sort((a, b) => a - b)
       .filter(p => choisies.every(c => debitBuse(c.buse, p) != null));
+    if (!pressions.length) {
+      res.innerHTML = '<div class="empty-state">Ces buses n’ont pas de plage de pression commune dans les tables : vérifiez les types choisis.</div>';
+      return;
+    }
     const optMin = Math.max(...choisies.map(c => c.buse.optMin)); const optMax = Math.min(...choisies.map(c => c.buse.optMax));
     const lignesRes = pressions.map(p => {
       const debit = choisies.reduce((t, c) => t + c.n * debitBuse(c.buse, p), 0);
@@ -125,6 +130,12 @@ export async function mount(root, ctx) {
     etat.buses.splice(Number(e.target.closest('.pul-buse').dataset.i), 1);
     if (!etat.buses.length) etat.buses.push({ n: '', id: '' });
     sauver(); lignes(); calculer();
+  });
+  $('pulVoir').addEventListener('click', () => {
+    root.querySelectorAll('[data-p]').forEach(inp => { etat[inp.dataset.p] = inp.value; });
+    root.querySelectorAll('.pul-buse').forEach(l => { const i = Number(l.dataset.i); etat.buses[i].n = l.querySelector('input').value; etat.buses[i].id = l.querySelector('select').value; });
+    sauver(); calculer();
+    $('pulRes').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   $('pulAjout').addEventListener('click', () => { etat.buses.push({ n: '', id: '' }); sauver(); lignes(); $('pulBuses').lastElementChild?.querySelector('input')?.focus(); });
   root.querySelectorAll('[data-p]').forEach(inp => inp.addEventListener('input', () => { etat[inp.dataset.p] = inp.value; sauver(); calculer(); }));

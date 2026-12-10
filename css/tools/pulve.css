@@ -43,9 +43,10 @@
 .tool-pulve .pul-cond th { font-size: .76rem; font-weight: 650; color: var(--sam-muted); text-align: center; }
 .tool-pulve .pul-cond th:first-child, .tool-pulve .pul-cond td:first-child { width: 86px; text-align: left; font-weight: 650; color: var(--sam-ink-2); background: none; }
 .tool-pulve .pul-cond td { padding: 6px 2px; border-radius: 5px; text-align: center; font-variant-numeric: tabular-nums; }
-.tool-pulve .pul-cond td.n-ok { background: #e3f2e3; color: #1f5f22; }
-.tool-pulve .pul-cond td.n-moyen { background: #fdebd3; color: #8a4a00; }
-.tool-pulve .pul-cond td.n-fort { background: #fde3e1; color: #8f1115; font-weight: 700; }
+.tool-pulve .pul-cond td.n-ok { background: #9fd8a3; color: #0f3d14; font-weight: 600; }
+.tool-pulve .pul-cond td.n-moyen { background: #ffbf73; color: #5c2c00; font-weight: 600; }
+.tool-pulve .pul-cond td.n-fort { background: #f2827a; color: #fff; font-weight: 700; }
+.tool-pulve .pul-voir { margin: 14px 0 4px; }
 .tool-pulve .pul-cond td.n-passe { background: #f3f4f6; color: #9aa1aa; }
 .tool-pulve .pul-cond tr.pul-synthese td:not(:first-child) { height: 16px; padding: 0; }
 @media (max-width: 760px) {

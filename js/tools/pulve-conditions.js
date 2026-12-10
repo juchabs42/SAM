@@ -36,7 +36,7 @@ const TEMPLATE = `
       </div>
     </div>
     <div class="mal-legende" aria-hidden="true">
-      <span><i style="background:#e3f2e3"></i>Favorable</span><span><i style="background:#fdebd3"></i>Moyen</span><span><i style="background:#fde3e1"></i>À éviter</span>
+      <span><i style="background:#9fd8a3"></i>Favorable</span><span><i style="background:#ffbf73"></i>Moyen</span><span><i style="background:#f2827a"></i>À éviter</span>
     </div>
     <div id="condVide" class="empty-state hidden"></div>
     <div id="condJours"></div>
