@@ -11,7 +11,7 @@ import { startTour, maybeStartTour } from './visite.js';
 import { stationStore, stationState, stationToWatch, GROUP_MAX } from './stations.js';
 import { storage, debounce, escapeHtml, formatDateShort, loadScript, loadCss, VENDOR, isISODate, todayISO } from './util.js';
 
-const APP_VERSION = '2026-12-09.6';
+const APP_VERSION = '2026-12-10.1';
 
 export const TOOLS = [
   { id: 'indicateurs', title: 'SAM Indicateurs agroclimatiques', tab: 'Indicateurs', icon: 'toolIndicateurs' },
@@ -19,7 +19,7 @@ export const TOOLS = [
   { id: 'irrigation', title: 'SAM Programmation irrigation', tab: 'Programmation', icon: 'toolIrrigation' },
   // « Bilan irrigation » : remplace définitivement l'ancien Bilan hydrique (anciens liens #/bilan redirigés).
   { id: 'pilotage', title: 'SAM Bilan irrigation', tab: 'Bilan', icon: 'toolBilan' },
-  { id: 'maladies', title: 'SAM Tavelure (Mills)', tab: 'Tavelure (Mills)', icon: 'toolTavelure' },
+  { id: 'maladies', title: 'SAM Tavelure', tab: 'Tavelure', icon: 'toolTavelure' },
   { id: 'colletotrichum', title: 'SAM Colletotrichum', tab: 'Colletotrichum', icon: 'toolTavelure' },
   { id: 'suie', title: 'SAM Suie et crottes de mouche', tab: 'Suie et crottes de mouche', icon: 'toolTavelure' },
   { id: 'carpocapse', title: 'SAM Carpocapse', tab: 'Carpocapse', icon: 'toolPiegeage' },

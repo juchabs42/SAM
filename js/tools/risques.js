@@ -205,6 +205,9 @@ export async function mount(root, ctx) {
         ? 'Chaque station prend la couleur de la contamination de tavelure la plus grave prévue sur 7 jours (table de Mills) : rouge, grave ; orange, moyenne ; jaune, légère ; vert, aucune.'
         : 'Chaque station prend la couleur du niveau de risque Colletotrichum le plus fort prévu sur 7 jours : rouge, période critique ; orange, vigilance ; vert, pas de risque.' },
       { titre: 'Données', texte: 'Prévisions Open-Meteo de la commune de chaque station, comme dans les onglets Tavelure et Colletotrichum ; les stations d’une même commune ont donc la même couleur. Les mesures passées des stations et le détail se lisent dans ces onglets.' },
+      { titre: 'Sources', texte: modele === 'tavelure'
+        ? 'Table de Mills révisée (MacHardy et Gadoury, Phytopathology, 1989 ; Stensvand et al., 1997), comme dans l’onglet Tavelure : durée d’humectation nécessaire selon la température moyenne, à partir de 0,2 mm de pluie. Prévisions : Open-Meteo.'
+        : 'Valeurs de sévérité journalières (Katsurayama et Boneti, Epagri, 2006), additionnées sur 3 jours, comme dans l’onglet Colletotrichum. Prévisions : Open-Meteo.' },
       { titre: 'Utilisation', texte: `${canHover ? 'Cliquez' : 'Touchez'} une station, sur la carte ou dans la liste, pour ouvrir son calcul détaillé.` }
     ]);
   }
@@ -216,8 +219,8 @@ export async function mount(root, ctx) {
     map = L.map(byId('risCarte'), { zoomControl: true, scrollWheelZoom: true, maxZoom: 18 });
     const plan = L.tileLayer(IGN('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2'), { maxZoom: 18, attribution: '© IGN – Géoplateforme' });
     const ortho = L.tileLayer(IGN('ORTHOIMAGERY.ORTHOPHOTOS'), { maxZoom: 18, attribution: '© IGN – Géoplateforme' });
-    plan.addTo(map);
-    L.control.layers({ 'Plan IGN': plan, 'Photos aériennes IGN': ortho }, null, { collapsed: true }).addTo(map);
+    ortho.addTo(map);
+    L.control.layers({ 'Photos aériennes IGN': ortho, 'Plan IGN': plan }, null, { collapsed: true }).addTo(map);
     L.control.scale({ imperial: false }).addTo(map);
     couche = L.layerGroup().addTo(map);
     const pts = stations.filter(s => Number.isFinite(s.latitude) && Number.isFinite(s.longitude));

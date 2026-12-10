@@ -68,7 +68,7 @@ const TEMPLATE = `
 <div class="tool-main">
   <section class="panel" id="contamPanel">
     <div class="panel-header">
-      <div><p class="panel-kicker">Tavelure · table de Mills</p><h3>Contaminations de la saison</h3></div>
+      <div><p class="panel-kicker">Tavelure · contaminations</p><h3>Contaminations de la saison</h3></div>
     </div>
     <div class="tav-contam-filtres">
       <label>Données<select id="contamStation"></select></label>
@@ -174,7 +174,8 @@ export async function mount(root, ctx) {
       { titre: 'Période', texte: `Du biofix, le ${formatDate(res.biofix)} (stade 7 des périthèces : les spores sont prêtes à être projetées), au ${formatDate(res.fin)}${avecPrev ? ', puis les 7 prochains jours (zone bleutée à droite de la ligne « Aujourd’hui »)' : ''}.` },
       { titre: 'Lecture', texte: 'En haut, chaque bloc est une période où le feuillage est resté mouillé. Sa couleur donne la gravité de la contamination ; hachuré, c’est une prévision. En bas, la pluie de chaque jour. Touchez un bloc pour voir la durée, la température et la date d’apparition des taches. Glissez sur le graphique pour zoomer, double-cliquez pour revenir.' },
       { titre: 'Données', texte: info.donnees },
-      { titre: 'Méthode', texte: 'Table de Mills révisée (MacHardy et Gadoury 1989 ; Stensvand et al. 1997) : il y a contamination quand le feuillage reste mouillé assez longtemps pour la température moyenne. Deux périodes humides séparées par moins de 8 h sèches n’en font qu’une ; il faut au moins 0,2 mm de pluie pour libérer les spores.' },
+      { titre: 'Méthode', texte: 'Table de Mills révisée : il y a contamination quand le feuillage reste mouillé assez longtemps pour la température moyenne. Deux périodes humides séparées par moins de 8 h sèches n’en font qu’une ; il faut au moins 0,2 mm de pluie pour libérer les spores.' },
+      { titre: 'Sources', texte: 'Mills et LaPlante (1951), table d’origine ; MacHardy et Gadoury, Phytopathology (1989), table révisée ; Stensvand et al., Phytopathology (1997), durées aux basses températures. Seuil de 0,2 mm de pluie pour la projection des ascospores ; données Open-Meteo pour les lieux et les prévisions.' },
       { titre: 'À savoir', texte: 'Le biofix est saisi par l’équipe SudExpé dans Suivi SudExpé > Tavelure. À comparer avec RIMpro et avec vos observations au verger.' }
     ]);
   }
