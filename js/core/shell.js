@@ -11,7 +11,7 @@ import { startTour, maybeStartTour } from './visite.js';
 import { stationStore, stationState, stationToWatch, GROUP_MAX } from './stations.js';
 import { storage, debounce, escapeHtml, formatDateShort, loadScript, loadCss, VENDOR, isISODate, todayISO } from './util.js';
 
-const APP_VERSION = '2026-12-10.1';
+const APP_VERSION = '2026-12-10.2';
 
 export const TOOLS = [
   { id: 'indicateurs', title: 'SAM Indicateurs agroclimatiques', tab: 'Indicateurs', icon: 'toolIndicateurs' },
@@ -21,7 +21,6 @@ export const TOOLS = [
   { id: 'pilotage', title: 'SAM Bilan irrigation', tab: 'Bilan', icon: 'toolBilan' },
   { id: 'maladies', title: 'SAM Tavelure', tab: 'Tavelure', icon: 'toolTavelure' },
   { id: 'colletotrichum', title: 'SAM Colletotrichum', tab: 'Colletotrichum', icon: 'toolTavelure' },
-  { id: 'suie', title: 'SAM Suie et crottes de mouche', tab: 'Suie et crottes de mouche', icon: 'toolTavelure' },
   { id: 'carpocapse', title: 'SAM Carpocapse', tab: 'Carpocapse', icon: 'toolPiegeage' },
   // Carte des risques : comptes qui voient les stations (et administrateurs)
   { id: 'risques', title: 'SAM Carte des risques', tab: 'Carte des risques', icon: 'toolTavelure', stations: true },
@@ -34,7 +33,7 @@ export const TOOLS = [
 const GROUPS = [
   { id: 'indicateurs', card: 'Indicateurs <br>agro&shy;clima&shy;tiques', img: 'indicateurs', tools: ['indicateurs', 'cumuls'] },
   { id: 'irrigation', card: 'Irrigation', img: 'irrigation', tools: ['irrigation', 'pilotage'] },
-  { id: 'maladies', card: 'Maladies <br>et ravageurs', img: 'tavelure', tools: ['maladies', 'colletotrichum', 'suie', 'carpocapse', 'risques'] },
+  { id: 'maladies', card: 'Maladies <br>et ravageurs', img: 'tavelure', tools: ['maladies', 'colletotrichum', 'carpocapse', 'risques'] },
   { id: 'suivi', card: 'Suivi <br>SudExpé', img: 'suivi', tools: ['phenologie', 'piegeage', 'tavelure'] }
 ];
 const groupOf = toolId => GROUPS.find(g => g.tools.includes(toolId)) || null;

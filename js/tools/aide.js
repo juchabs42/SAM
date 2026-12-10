@@ -10,7 +10,7 @@ const TEMPLATE = `
     <p>SAM — Sud Agro Météo est le service de SudExpé pour suivre la météo de vos parcelles et piloter l’irrigation. Il a trois rubriques, en haut de l’écran :</p>
     <ul class="aid-list">
       <li><a href="#/donnees"><strong>Données</strong></a> : les mesures des stations du réseau (températures, pluie, humidité, sondes du sol…), heure par heure, et les modèles RIMpro des stations abonnées.</li>
-      <li><a href="#/indicateurs"><strong>Outils SAM</strong></a> : indicateurs agroclimatiques (dont les sommes de froid et de chaleur), irrigation (programmation et bilan), maladies et ravageurs (tavelure, Colletotrichum, suie et crottes de mouche, carpocapse, carte des risques) et suivi SudExpé (phénologie, tavelure, piégeage).</li>
+      <li><a href="#/indicateurs"><strong>Outils SAM</strong></a> : indicateurs agroclimatiques (dont les sommes de froid et de chaleur), irrigation (programmation et bilan), maladies et ravageurs (tavelure, Colletotrichum, carpocapse, carte des risques) et suivi SudExpé (phénologie, tavelure, piégeage).</li>
       <li><a href="#/carte"><strong>Cartographie</strong></a> : la carte des stations ; touchez une station pour ouvrir ses données.</li>
     </ul>
   </section>

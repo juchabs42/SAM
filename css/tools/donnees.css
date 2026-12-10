@@ -243,3 +243,25 @@
 /* Station sans RIMpro : pas d'onglet Maladies / ravageurs */
 .tool-donnees .don-view-tab[hidden] { display: none; }
 .tool-donnees .don-views:has(.don-view-tab[hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 507px; }
+
+/* Seuils personnels des sondes de sol et repères de lecture */
+.tool-donnees .don-chart-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.tool-donnees .don-chart-actions [aria-expanded="true"] { background: var(--sam-ink, #1e2126); color: #fff; }
+.tool-donnees .don-seuils { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 18px; margin: 6px 0 12px; padding: 12px 14px; border-radius: 10px; background: var(--sam-bg-soft, #f4f5f7); }
+.tool-donnees .don-seuils.hidden { display: none; }
+.tool-donnees .don-seuils label { display: grid; gap: 4px; font-size: .84rem; font-weight: 600; color: var(--sam-ink-2, #3a3f47); }
+.tool-donnees .don-seuils label span { display: flex; align-items: center; gap: 6px; font-weight: 500; }
+.tool-donnees .don-seuils input { width: 84px; padding: 7px 10px; border: 1px solid var(--sam-line, #d8dce2); border-radius: 8px; font: inherit; }
+.tool-donnees .don-seuils-boutons { display: flex; gap: 8px; }
+.tool-donnees .don-seuils p { flex-basis: 100%; margin: 0; font-size: .82rem; color: var(--sam-muted, #5f6670); }
+.tool-donnees .don-infos { padding: 0; }
+.tool-donnees .don-infos summary { padding: 14px 18px; font-weight: 700; cursor: pointer; list-style: none; }
+.tool-donnees .don-infos summary::-webkit-details-marker { display: none; }
+.tool-donnees .don-infos summary::before { content: 'i'; display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 10px; border-radius: 50%; background: #e7f0fb; color: #2b79c2; font-style: italic; font-weight: 700; font-family: Georgia, serif; }
+.tool-donnees .don-infos[open] summary { border-bottom: 1px solid #eef0f3; }
+.tool-donnees .don-infos > :not(summary) { margin: 12px 18px; }
+.tool-donnees .don-infos p { font-size: .92rem; line-height: 1.5; }
+.tool-donnees .don-infos-table { border-collapse: collapse; font-size: .92rem; }
+.tool-donnees .don-infos-table th, .tool-donnees .don-infos-table td { padding: 6px 14px 6px 0; border-bottom: 1px solid #eef0f3; text-align: left; }
+.tool-donnees .don-infos-table td:first-child { font-weight: 700; white-space: nowrap; }
+.tool-donnees .don-infos-source { color: var(--sam-muted, #5f6670); font-size: .84rem !important; }

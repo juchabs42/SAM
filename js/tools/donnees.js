@@ -571,6 +571,7 @@ export async function mount(root, ctx) {
   function tensioSpec(depth, codes, base) {
     const spec = familySpec(`tensio-${depth}`, 'tensio', codes, base);
     spec.title = depth === 'surface' ? 'Tensiomètres en surface' : 'Tensiomètres en profondeur';
+    spec.seuils = `tensio-${depth}`;
     if (codes.length >= 2) {
       const median = spec.datasets[0].data.map((_, k) => {
         const values = spec.datasets.map(ds => ds.data[k]).filter(v => v !== null && v !== undefined && Number.isFinite(v)).sort((a, b) => a - b);
@@ -596,7 +597,11 @@ export async function mount(root, ctx) {
           const group = list.filter(code => tensioDepth(code) === depth);
           if (group.length) specs.push(tensioSpec(depth, group, base));
         });
-      } else specs.push(familySpec(family, family, list, base));
+      } else {
+        const spec = familySpec(family, family, list, base);
+        if (family === 'capa') spec.seuils = 'capa';
+        specs.push(spec);
+      }
     });
     const known = Object.values(FAMILIES);
     const others = codes.filter(code => !known.some(f => f.test(code)));
@@ -649,6 +654,11 @@ export async function mount(root, ctx) {
         title: { display: Boolean(spec.unit), text: spec.unit, color: '#4b5058', font: { size: 12, weight: '600' } }
       }
     };
+    const seuil = spec.seuils ? seuilsDe(spec.seuils) : null;
+    if (seuil) {
+      const vals = [seuil.seuil_sec, seuil.seuil_humide].filter(v => v != null);
+      if (vals.length) { scales.y.suggestedMax = Math.max(...vals) * 1.08; scales.y.suggestedMin = Math.min(0, ...vals); }
+    }
     if (spec.kind === 'rain') {
       scales.y2 = { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false }, border: { display: false }, ticks: { color: '#4b5058' }, title: { display: true, text: 'cumul (mm)', color: '#4b5058', font: { size: 12, weight: '600' } } };
     }
@@ -665,11 +675,12 @@ export async function mount(root, ctx) {
             padding: 10, cornerRadius: 8,
             callbacks: { label: c => `${c.dataset.label} : ${c.parsed.y === null ? '—' : formatNumber(c.parsed.y, spec.unit === '%' || spec.unit === 'cb' || spec.unit === 'h' ? 0 : 1)}${spec.unit === 'h' && c.parsed.y !== null ? ' h' : ''}` }
           },
-          samTimeTicks: time
+          samTimeTicks: time,
+          samSeuils: seuil ? { ...seuil, unite: spec.unit, tensio: spec.seuils !== 'capa' } : null
         },
         scales
       },
-      plugins: [timeTicksPlugin]
+      plugins: [timeTicksPlugin, seuilsPlugin]
     };
   }
 
@@ -691,6 +702,110 @@ export async function mount(root, ctx) {
     charts.clear();
   }
 
+  // -------------------------------------------------------------------------
+  // Seuils personnels des sondes de sol (table seuils_sondes) : chaque compte ne voit que les siens
+  // -------------------------------------------------------------------------
+  let seuilsActifs = false;
+  let seuilsStation = null;
+  const seuilsMap = new Map();
+  const seuilsDe = cle => seuilsMap.get(cle) || null;
+  async function chargerSeuils() {
+    const st = selected();
+    if (!st || !ctx.user?.id) { seuilsActifs = false; return; }
+    if (seuilsStation === st.id) return;
+    const { data, error } = await supabase.from('seuils_sondes').select('graphique,seuil_sec,seuil_humide').eq('station_id', st.id);
+    seuilsActifs = !error;
+    seuilsStation = st.id;
+    seuilsMap.clear();
+    (data || []).forEach(r => seuilsMap.set(r.graphique, r));
+  }
+  function formSeuils(spec) {
+    const s = seuilsDe(spec.seuils) || {};
+    const tensio = spec.seuils !== 'capa';
+    const u = escapeHtml(spec.unit);
+    const val = v => (v == null ? '' : String(v).replace('.', ','));
+    return `<form class="don-seuils hidden" data-seuils-form="${spec.seuils}">
+      <label>${tensio ? 'Sol trop sec au-dessus de' : 'Sol trop sec en dessous de'}<span><input type="text" inputmode="decimal" name="sec" value="${val(s.seuil_sec)}"> ${u}</span></label>
+      <label>${tensio ? 'Sol trop humide en dessous de' : 'Sol trop humide au-dessus de'}<span><input type="text" inputmode="decimal" name="humide" value="${val(s.seuil_humide)}"> ${u}</span></label>
+      <div class="don-seuils-boutons"><button type="submit" class="primary-button">Enregistrer</button>${s.seuil_sec != null || s.seuil_humide != null ? '<button type="button" class="secondary-button" data-seuils-effacer>Effacer</button>' : ''}</div>
+      <p>Vos seuils pour cette station : vous seul les voyez, les autres comptes qui consultent la station ne les voient pas.</p>
+    </form>`;
+  }
+  async function enregistrerSeuils(form, effacer = false) {
+    const st = selected();
+    const cle = form.dataset.seuilsForm;
+    const lire = n => { const v = String(form.elements[n].value).trim().replace(',', '.'); return v === '' ? null : Number(v); };
+    const sec = effacer ? null : lire('sec');
+    const humide = effacer ? null : lire('humide');
+    if ([sec, humide].some(v => v !== null && !Number.isFinite(v))) { ctx.ui?.toast?.('Seuil : entrez un nombre.'); return; }
+    const req = sec === null && humide === null
+      ? supabase.from('seuils_sondes').delete().eq('station_id', st.id).eq('graphique', cle)
+      : supabase.from('seuils_sondes').upsert({ station_id: st.id, graphique: cle, seuil_sec: sec, seuil_humide: humide, updated_at: new Date().toISOString() }, { onConflict: 'user_id,station_id,graphique' });
+    const { error } = await req;
+    if (error) { ctx.ui?.toast?.(`Seuils non enregistrés : ${error.message}`); return; }
+    if (sec === null && humide === null) seuilsMap.delete(cle); else seuilsMap.set(cle, { graphique: cle, seuil_sec: sec, seuil_humide: humide });
+    ctx.ui?.toast?.(sec === null && humide === null ? 'Seuils effacés.' : 'Seuils enregistrés.');
+    renderIrrigation();
+  }
+  // Repères de lecture des tensiomètres (notice des sondes Watermark, AgroRessources 2026, § 9)
+  function infosSondes(specs) {
+    const tensio = specs.some(sp => /^tensio-/.test(sp.seuils || ''));
+    const capa = specs.some(sp => sp.seuils === 'capa');
+    if (!tensio && !capa) return '';
+    const tuiles = [];
+    if (tensio) {
+      tuiles.push(`<details class="don-card don-infos"><summary>Comprendre les valeurs des tensiomètres</summary>
+        <table class="don-infos-table"><thead><tr><th>Tension</th><th>Signification</th></tr></thead><tbody>
+          <tr><td>0 à 10 cb</td><td>Sol saturé, risque d’asphyxie des racines</td></tr>
+          <tr><td>10 à 20 cb</td><td>Sol ressuyé</td></tr>
+          <tr><td>20 à 50 cb</td><td>Confort hydrique</td></tr>
+          <tr><td>50 à 100 cb</td><td>Situation variable selon la texture du sol</td></tr>
+          <tr><td>100 à 200 cb</td><td>Réservoir du sol fortement vidé</td></tr>
+        </tbody></table>
+        <p><strong>Lire la tendance.</strong> Une valeur isolée ne suffit pas : c’est l’évolution sur plusieurs jours qui compte. Une courbe qui monte : le sol se dessèche ; qui descend : il se réhumecte après une pluie ou une irrigation. La vitesse de montée renseigne sur la consommation d’eau de la culture.</p>
+        <p><strong>Goutte-à-goutte.</strong> On cherche des tensions régulières aux deux profondeurs : les apports compensent alors la consommation. <strong>Aspersion.</strong> Vérifiez que la tension baisse aussi en profondeur : sinon, l’eau n’est pas descendue jusqu’à la sonde.</p>
+        <p><strong>Plusieurs sondes.</strong> Une sonde seule peut se tromper (goutteur bouché, arbre peu représentatif) : on suit la médiane des 3 sondes d’une même profondeur.</p>
+        <p class="don-infos-source">Repères généraux pour des sondes Watermark, à adapter à votre sol et à votre culture. Source : notice des sondes Watermark, AgroRessources (2026), § 9 « Comprendre et interpréter les valeurs ».</p>
+      </details>`);
+    }
+    if (capa) {
+      tuiles.push(`<details class="don-card don-infos"><summary>Comprendre les valeurs des sondes capacitives</summary>
+        <p>Une sonde capacitive mesure la teneur en eau du sol (en %). Contrairement à la tension, cette valeur dépend beaucoup du type de sol : il n’y a pas de seuils valables partout.</p>
+        <p>Repérez sur vos courbes la valeur atteinte 1 à 2 jours après une forte pluie (sol ressuyé) et celle à laquelle vous déclenchez habituellement l’irrigation, puis enregistrez-les avec le bouton « Mes seuils ».</p>
+      </details>`);
+    }
+    return tuiles.join('');
+  }
+  const seuilsPlugin = {
+    id: 'samSeuils',
+    beforeDatasetsDraw(chart, _a, o) {
+      if (!o || (o.seuil_sec == null && o.seuil_humide == null)) return;
+      const { ctx: g, chartArea: a, scales: { y } } = chart;
+      g.save();
+      g.beginPath(); g.rect(a.left, a.top, a.right - a.left, a.bottom - a.top); g.clip();
+      // Zone de confort entre les deux seuils
+      if (o.seuil_sec != null && o.seuil_humide != null) {
+        const y1 = y.getPixelForValue(o.seuil_sec); const y2 = y.getPixelForValue(o.seuil_humide);
+        g.fillStyle = 'rgba(46, 125, 50, .07)';
+        g.fillRect(a.left, Math.min(y1, y2), a.right - a.left, Math.abs(y2 - y1));
+      }
+      const ligne = (v, couleur, texte, gauche = false) => {
+        if (v == null) return;
+        const yy = Math.round(y.getPixelForValue(v)) + 0.5;
+        g.strokeStyle = couleur; g.lineWidth = 1.5; g.setLineDash([6, 4]);
+        g.beginPath(); g.moveTo(a.left, yy); g.lineTo(a.right, yy); g.stroke(); g.setLineDash([]);
+        g.font = '600 11px Inter, system-ui, sans-serif'; g.textAlign = gauche ? 'left' : 'right'; g.textBaseline = 'bottom';
+        g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,.92)';
+        const t = `${texte} · ${formatNumber(v, Number.isInteger(v) ? 0 : 1)} ${o.unite || ''}`;
+        const x = gauche ? a.left + 6 : a.right - 6;
+        g.strokeText(t, x, yy - 3); g.fillStyle = couleur; g.fillText(t, x, yy - 3);
+      };
+      ligne(o.seuil_sec, '#b42318', 'Mon seuil sec');
+      ligne(o.seuil_humide, '#1d4ed8', 'Mon seuil humide', true);
+      g.restore();
+    }
+  };
+
   function renderChartList(container, specs, base) {
     destroyCharts();
     container.innerHTML = specs.map(spec => `<article class="don-card don-chart-card" data-chart="${spec.id}">
@@ -699,10 +814,14 @@ export async function mount(root, ctx) {
           <h3>${escapeHtml(spec.title)}${spec.unit ? ` <small>(${escapeHtml(spec.unit)})</small>` : ''}</h3>
           ${spec.hint ? `<p class="don-chart-hint">${escapeHtml(spec.hint)}</p>` : ''}
         </div>
-        <button class="sam-csv-button" type="button" data-csv="${spec.id}" title="Télécharger les données de ce graphique (CSV)">CSV</button>
+        <div class="don-chart-actions">
+          ${spec.seuils && seuilsActifs ? `<button class="sam-csv-button" type="button" data-seuils="${spec.seuils}" aria-expanded="false" title="Mes seuils : visibles par vous seul">Mes seuils</button>` : ''}
+          <button class="sam-csv-button" type="button" data-csv="${spec.id}" title="Télécharger les données de ce graphique (CSV)">CSV</button>
+        </div>
       </header>
+      ${spec.seuils && seuilsActifs ? formSeuils(spec) : ''}
       <div class="don-chart${spec.kind === 'rain' ? ' is-short' : ''}"><canvas aria-label="${escapeHtml(spec.title)}"></canvas></div>
-    </article>`).join('');
+    </article>`).join('') + infosSondes(specs);
     specs.forEach(spec => {
       const canvas = container.querySelector(`[data-chart="${spec.id}"] canvas`);
       // Un graphique peut avoir sa propre base de temps (pluie par jour en pas horaire) : zoom à part.
@@ -765,7 +884,9 @@ export async function mount(root, ctx) {
     if (columns.length) renderDailyTable();
   }
 
-  function renderIrrigation() {
+  async function renderIrrigation() {
+    await chargerSeuils();
+    if (view !== 'irrigation') return;
     const base = timeBase();
     const blocked = !access().irrigation;
     const specs = blocked ? [] : irrigationSpecs(base);
@@ -1260,8 +1381,23 @@ export async function mount(root, ctx) {
   root.addEventListener('click', event => {
     const csv = event.target.closest('[data-csv]');
     if (csv) exportChart(csv.dataset.csv);
+    const bs = event.target.closest('[data-seuils]');
+    if (bs) {
+      const form = root.querySelector(`[data-seuils-form="${bs.dataset.seuils}"]`);
+      const ouvert = form?.classList.toggle('hidden') === false;
+      bs.setAttribute('aria-expanded', ouvert ? 'true' : 'false');
+      if (ouvert) form.elements.sec.focus();
+    }
+    const eff = event.target.closest('[data-seuils-effacer]');
+    if (eff) enregistrerSeuils(eff.closest('form'), true);
     const rim = event.target.closest('[data-rim]');
     if (rim) { rimproModel = rim.dataset.rim; storage.set('donnees.rimpro', rimproModel); renderMaladies(); }
+  });
+  root.addEventListener('submit', event => {
+    const form = event.target.closest('[data-seuils-form]');
+    if (!form) return;
+    event.preventDefault();
+    enregistrerSeuils(form);
   });
   $('donDailyMore').addEventListener('click', () => { dailyExpanded = !dailyExpanded; renderDailyTable(); });
   $('donDailyCsv').addEventListener('click', exportDaily);
