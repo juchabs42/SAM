@@ -63,7 +63,7 @@ dd { margin: 0; }
 table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: .95rem; }
 th, td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--line); }
 th { background: var(--soft); font-weight: 600; }
-.lg-note { background: var(--soft); border-left: 3px solid var(--red); padding: 10px 14px; border-radius: 0 10px 10px 0; }
+
 footer { max-width: 860px; margin: 0 auto 32px; padding: 0 16px; color: var(--ink-2); font-size: .9rem; text-align: center; }
 footer a { margin: 0 6px; }
 @media (max-width: 640px) {

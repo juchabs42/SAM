@@ -26,7 +26,7 @@ const TEMPLATE = `
       ${kpiCard('Rain', icons.kpiRain, 'Pluie', 'mm', 'Cumul période')}
       ${kpiCard('Temp', icons.kpiTemp, 'Température moyenne', '°C', 'Moyenne période')}
       ${kpiCard('Rh', icons.kpiHumidity, 'Humidité relative', '%', 'Moyenne période')}
-      ${kpiCard('Wind', icons.kpiWind, 'Vent moyen', 'm/s', 'Moyenne période')}
+      ${kpiCard('Wind', icons.kpiWind, 'Vent moyen', 'km/h', 'Moyenne période')}
       ${kpiCard('Et0', icons.kpiEt0, 'ET<sub>0</sub>', 'mm', 'Cumul période')}
     </div>
     <p class="ind-note" id="ovNote"></p>
@@ -595,7 +595,8 @@ export async function mount(root, ctx) {
     if (temp === null) temp = average(daily.map(d => (Number.isFinite(d.tmax) && Number.isFinite(d.tmin) ? (d.tmax + d.tmin) / 2 : null)));
     const rh = hourly ? average(hourly.map(h => h.humidity)) : null;
     const windKmh = hourly ? average(hourly.map(h => h.wind)) : null;
-    return { et0, rain, temp, rh, wind: windKmh === null ? null : windKmh / 3.6, days: daily.length };
+    // Vent en km/h, comme le graphique du vent, le détail des jours et la Pulvérisation.
+    return { et0, rain, temp, rh, wind: windKmh, days: daily.length };
   }
 
   function aggregateDaily(daily) {
@@ -663,7 +664,7 @@ export async function mount(root, ctx) {
     deltaBadge('kpiRainDelta', cur.rain, prev.rain, 'relative', 'mm', 2);
     deltaBadge('kpiTempDelta', cur.temp, prev.temp, 'absolute');
     deltaBadge('kpiRhDelta', cur.rh, prev.rh, 'relative', '%', 1);
-    deltaBadge('kpiWindDelta', cur.wind, prev.wind, 'relative', 'm/s', 0.3);
+    deltaBadge('kpiWindDelta', cur.wind, prev.wind, 'relative', 'km/h', 1);
 
     const today = todayISO();
     const forecastDays = dataset.cur.daily.filter(d => d.date > today).length;

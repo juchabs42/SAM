@@ -124,10 +124,16 @@
 .tool-donnees .don-chart-head h3 { margin: 0; font-size: 1.05rem; }
 .tool-donnees .don-chart-head h3 small { color: var(--sam-muted); font-weight: 600; }
 .tool-donnees .don-chart-hint { margin: 2px 0 0; color: var(--sam-muted); font-size: .82rem; }
+/* Téléphone : si les boutons (Mes seuils, Agrandir, CSV) ne laissent pas la place, ils passent sous le titre,
+   qui garde toute la largeur avec son explication. */
+@media (max-width: 520px) {
+  .tool-donnees .don-chart-head { flex-wrap: wrap; row-gap: 8px; }
+  .tool-donnees .don-chart-head > div:first-child { flex: 1 1 auto; min-width: min(100%, 180px); }
+  .tool-donnees .don-chart-actions { margin-left: auto; }
+}
 .tool-donnees .don-chart { position: relative; height: 300px; cursor: crosshair; user-select: none; -webkit-user-select: none; }
 .tool-donnees .don-chart.is-short { height: 260px; }
-.tool-donnees .don-empty, .tool-donnees .don-info { margin: 0; padding: 14px 16px; border: 1px solid var(--sam-line); border-radius: 10px; background: var(--sam-bg-soft); color: var(--sam-ink-2); font-size: .9rem; }
-.tool-donnees .don-info { border-left: 3px solid var(--sam-blue-600); }
+.tool-donnees .don-empty { margin: 0; padding: 14px 16px; border: 1px solid var(--sam-line); border-radius: 10px; background: var(--sam-bg-soft); color: var(--sam-ink-2); font-size: .9rem; }
 
 /* Résumé journalier */
 .tool-donnees .don-table-wrap { overflow-x: auto; }

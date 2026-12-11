@@ -11,7 +11,7 @@ import { startTour, maybeStartTour } from './visite.js';
 import { stationStore, stationState, stationToWatch, GROUP_MAX } from './stations.js';
 import { storage, debounce, escapeHtml, formatDateShort, loadScript, loadCss, VENDOR, isISODate, todayISO } from './util.js';
 
-const APP_VERSION = '2026-12-10.4';
+const APP_VERSION = '2026-12-11.1';
 
 export const TOOLS = [
   { id: 'indicateurs', title: 'SAM Indicateurs agroclimatiques', tab: 'Indicateurs', icon: 'toolIndicateurs' },
@@ -28,7 +28,7 @@ export const TOOLS = [
   { id: 'pulve-conditions', title: 'SAM Conditions d’application', tab: 'Conditions d’application', icon: 'toolIrrigation' },
   { id: 'risques', title: 'SAM Carte des risques', tab: 'Carte des risques', icon: 'toolTavelure', stations: true },
   { id: 'phenologie', title: 'SAM Suivi phénologique', tab: 'Phénologie', icon: 'toolPheno', admin: true },
-  { id: 'tavelure', title: 'SAM Tavelure', tab: 'Tavelure', icon: 'toolTavelure', admin: true },
+  { id: 'tavelure', title: 'SAM Suivi tavelure', tab: 'Tavelure', icon: 'toolTavelure', admin: true },
   { id: 'piegeage', title: 'SAM Piégeage', tab: 'Piégeage', icon: 'toolPiegeage', admin: true }
 ];
 // Cartes de « Outils SAM » : chaque carte regroupe un ou plusieurs outils (onglets sous les cartes).
@@ -564,7 +564,8 @@ function renderToolCards(activeId) {
   barre.innerHTML = onglets.length > 1 ? onglets.map(t => `<a class="sam-subtab${t.id === activeId ? ' is-active' : ''}" href="#/${t.id}"${t.id === activeId ? ' aria-current="page"' : ''}>${t.tab}</a>`).join('') : '';
   barre.classList.toggle('hidden', onglets.length < 2);
   const active = $('sam-tools').querySelector('.is-active');
-  if (active && window.matchMedia('(max-width: 760px)').matches) {
+  // Cartes sur une ligne qui défile (téléphone, en portrait comme à l'horizontale) : la carte ouverte au centre.
+  if (active && window.matchMedia('(max-width: 760px), (orientation: landscape) and (max-height: 500px)').matches) {
     active.scrollIntoView({ block: 'nearest', inline: 'center' });
   }
   // Onglet actif visible quand les onglets débordent (téléphone)

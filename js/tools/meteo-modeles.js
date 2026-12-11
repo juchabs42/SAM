@@ -8,7 +8,6 @@ import { searchPlaces } from '../core/places.js';
 
 export const HUMECT_SEUIL = 50;
 export const JOURS_PREVISION = 7;
-const HEURE = 3600000;
 export const jourParis = ms => new Date(ms).toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
 
 // ---------------------------------------------------------------------------
@@ -172,10 +171,3 @@ export function djSinus(tmin, tmax, bas, haut = Infinity) {
   return ((moy - bas) * (t2 - t1) + a * (Math.cos(t1) - Math.cos(t2)) + (haut - bas) * (Math.PI / 2 - t2)) / Math.PI;
 }
 
-/** Heures passées (terminées avant maintenant) puis heures prévues, sans doublon. */
-export function passeEtPrevu(passees, prevues, maintenant = Date.now()) {
-  return [
-    ...passees.filter(h => h.ms + HEURE <= maintenant),
-    ...(prevues || []).filter(h => h.ms + HEURE > maintenant)
-  ];
-}

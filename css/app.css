@@ -85,7 +85,8 @@ img { max-width: 100%; }
 }
 .sam-app.has-sidebar > .sam-sidebar { display: block; }
 .sam-app.has-sidebar.is-collapsed { grid-template-columns: 0 minmax(0, 1fr); background: var(--sam-bg); }
-.sam-main-col { min-width: 0; display: flex; flex-direction: column; }
+/* overflow-x: clip : un élément trop large ne fait jamais glisser toute la page sur un téléphone. */
+.sam-main-col { min-width: 0; display: flex; flex-direction: column; overflow-x: clip; }
 
 /* --------------------------------------------------------------------------
    Barre latérale (lieux)
@@ -649,8 +650,7 @@ button.sam-top-item:hover, a.sam-top-item:hover { background: rgba(255,255,255,.
 .sam-dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .sam-dialog-head h2 { margin: 2px 0 0; font-size: 1.35rem; }
 .sam-kicker { margin: 0; color: var(--sam-red-700); font-size: .74rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
-.sam-dialog-text, .sam-dialog-note { margin: 0; color: var(--sam-muted); font-size: .88rem; }
-.sam-dialog-note { font-size: .8rem; }
+
 .sam-form-message { margin: 0; min-height: 1.2em; font-size: .88rem; color: var(--sam-muted); }
 .sam-form-message.is-error { color: var(--sam-red-700); }
 
@@ -972,6 +972,8 @@ body.is-gated { background: var(--sam-red-900); }
     padding: 2px 14px 6px;
     overflow-x: auto;
     scroll-snap-type: x proximity;
+    /* L'aimantation des cartes respecte la marge : la première carte n'est pas collée au bord de l'écran. */
+    scroll-padding-inline: 14px;
     scrollbar-width: none;
   }
   .sam-tools::-webkit-scrollbar { display: none; }
@@ -989,23 +991,51 @@ body.is-gated { background: var(--sam-red-900); }
   .sam-popover { position: fixed; top: auto; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); width: auto; max-height: 72vh; }
 }
 
-/* Trois onglets + profil + déconnexion sur un téléphone : on resserre. */
-/* Administrateurs sur téléphone : 4 onglets ; la déconnexion reste dans « Mon profil ». */
+/* Téléphone : les onglets, « Installer » et « Mon profil » doivent tenir dans la largeur de l'écran
+   (360 px et moins) sans faire glisser la page sur le côté. La déconnexion est dans « Mon profil ». */
 @media (max-width: 520px) {
   .sam-app.is-admin #sam-logout { display: none; }
 }
 
 @media (max-width: 430px) {
   .sam-topnav { gap: 0; }
-  .sam-topnav-link { padding: 0 8px; }
+  .sam-topnav-link { padding: 0 7px; }
   .sam-topright { gap: 0; }
-  .sam-top-item { padding: 0 9px; }
+  .sam-top-item { padding: 0 6px; }
+  #sam-logout { display: none; }
+  /* Administrateurs (un onglet de plus) : l'installation reste proposée par le bandeau et dans l'Aide. */
+  .sam-app.is-admin #sam-install { display: none; }
+  .sam-app.is-admin .sam-topnav-link { padding: 0 5px; }
 }
 
 @media (max-width: 370px) {
-  .sam-topnav-link { padding: 0 6px; font-size: .78rem; letter-spacing: .01em; }
-  .sam-top-item { padding: 0 7px; }
-  .sam-app:not(.has-sidebar) .sam-top-brand img { height: 28px; }
+  .sam-topnav-link, .sam-app.is-admin .sam-topnav-link { padding: 0 5px; font-size: .76rem; letter-spacing: 0; }
+  .sam-top-item { padding: 0 5px; }
+  .sam-app:not(.has-sidebar) .sam-top-brand img { height: 26px; }
+}
+
+/* Téléphone tenu à l'horizontale (écran bas) : barre du haut plus basse et cartes d'outils sur une ligne
+   qui défile, comme en portrait, pour laisser la hauteur de l'écran aux graphiques. */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root { --sam-topbar-h: 52px; }
+  .sam-top-brand img { height: 34px; }
+  .sam-top-item { min-height: 40px; }
+  .sam-tools {
+    display: flex;
+    gap: 10px;
+    margin: 0 -22px 12px;
+    padding: 2px 22px 6px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 22px;
+    scrollbar-width: none;
+  }
+  .sam-tools::-webkit-scrollbar { display: none; }
+  .sam-tool-card { flex: 0 0 auto; min-height: 54px; padding: 8px 14px 8px 10px; gap: 10px; scroll-snap-align: start; }
+  .sam-tool-card.is-active { padding: 7px 13px 7px 9px; }
+  .sam-tool-card-icon .sam-icon, .sam-tool-card-icon img { width: 28px; height: 28px; }
+  .sam-tool-card-label { font-size: .88rem; white-space: nowrap; }
+  .sam-tool-card-label br { display: none; }
 }
 
 /* Bouton « Agrandir » des graphiques (à côté du CSV, ou dans le coin du graphique) */
@@ -1060,7 +1090,12 @@ html.sam-expand-open, html.sam-expand-open body { overflow: hidden; }
   border-bottom: 1px solid var(--sam-line);
   background: #fff;
 }
+.tool-root .sam-expand-head .sam-expand-titres { display: flex; flex-direction: column; min-width: 0; }
 .tool-root .sam-expand-head strong { min-width: 0; overflow: hidden; color: var(--sam-ink); font-size: 1rem; text-overflow: ellipsis; white-space: nowrap; }
+.tool-root .sam-expand-head .sam-expand-tourner { display: none; color: var(--sam-muted); font-size: .78rem; font-weight: 600; }
+@media (orientation: portrait) and (max-width: 600px) {
+  .tool-root .sam-expand-head .sam-expand-tourner { display: block; }
+}
 .tool-root .sam-expand-head button.sam-expand-back {
   display: inline-flex;
   align-items: center;

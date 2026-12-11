@@ -334,7 +334,9 @@ export async function mount(root, ctx) {
       note = `${placeLabel(lieu)} : données heure par heure d’Open-Meteo (modèles météo, pas de mesure sur place), passé et prévisions. Feuillage mouillé quand la probabilité d’humectation dépasse ${HUMECT_SEUIL} % ou qu’il pleut.`;
     }
     if (!data?.biofix) {
-      return vide('Le calcul démarrera au biofix : renseignez la date du stade 7 des périthèces (spores prêtes à être projetées) dans le tableau des stades ci-dessous.');
+      return vide(ctx.isAdmin
+        ? 'Le calcul démarrera au biofix : renseignez la date du stade 7 des périthèces (spores prêtes à être projetées) dans Suivi SudExpé > Tavelure.'
+        : 'Le calcul démarrera au biofix : le stade 7 des périthèces (spores prêtes à être projetées), observé et renseigné par SudExpé en début de saison.');
     }
     byId('contamVide').classList.add('hidden');
     byId('contamGraphe').classList.remove('hidden');

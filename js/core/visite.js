@@ -250,4 +250,3 @@ export async function maybeStartTour(options = {}) {
   startTour(options);
 }
 
-export const _test = { etapes };

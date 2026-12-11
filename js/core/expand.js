@@ -76,7 +76,8 @@ function expand(wrapper, root) {
   const saved = { canvas, width: canvas?.style.width || '', height: canvas?.style.height || '', scrollX: window.scrollX, scrollY: window.scrollY };
   const header = document.createElement('div');
   header.className = 'sam-expand-head';
-  header.innerHTML = `<button type="button" class="sam-expand-back">${ICON_BACK}<span>Retour</span></button><strong></strong>`;
+  // Téléphone tenu droit : on rappelle qu'il suffit de le tourner pour un graphique plus large.
+  header.innerHTML = `<button type="button" class="sam-expand-back">${ICON_BACK}<span>Retour</span></button><span class="sam-expand-titres"><strong></strong><small class="sam-expand-tourner">Tournez le téléphone pour élargir le graphique</small></span>`;
   header.querySelector('strong').textContent = titleOf(wrapper, root);
   header.querySelector('button').addEventListener('click', () => close());
   wrapper.appendChild(header);

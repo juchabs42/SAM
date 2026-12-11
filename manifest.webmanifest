@@ -2,7 +2,7 @@
   "id": "./",
   "name": "SAM — Sud Agro Météo",
   "short_name": "SAM",
-  "description": "Mesures des stations du réseau SAM, prévisions, indicateurs agroclimatiques, irrigation, phénologie, tavelure et piégeage. Un service de SudExpé.",
+  "description": "Mesures des stations du réseau SAM, prévisions, indicateurs agroclimatiques, irrigation, maladies et ravageurs, pulvérisation. Un service de SudExpé.",
   "lang": "fr",
   "dir": "ltr",
   "start_url": "./#/donnees",

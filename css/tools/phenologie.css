@@ -18,17 +18,11 @@
 .tool-phenologie * { box-sizing: border-box; }
 .tool-phenologie { color: var(--ink); }
 .tool-phenologie button, .tool-phenologie input, .tool-phenologie select { font: inherit; }
-.tool-phenologie .app-header {
-  background: linear-gradient(135deg, #fff, #fff 55%, #fef1f5);
-  border-bottom: 1px solid var(--line);
-  padding: 18px max(20px, calc((100vw - 1080px) / 2));
-  display: flex; justify-content: space-between; align-items: center; gap: 20px;
-}
-.tool-phenologie .header-brand { display: flex; align-items: center; gap: 18px; }
+
 .tool-phenologie .logo { width: clamp(160px, 28vw, 280px); height: auto; display: block; }
 .tool-phenologie h1 { margin: 0 0 4px; font-size: clamp(1.8rem, 5vw, 2.5rem); color: var(--brand-dark); }
 .tool-phenologie h2 { margin: 0; font-size: 1.2rem; }
-.tool-phenologie .app-header p { margin: 0; color: #5b3942; }
+
 .tool-phenologie .eyebrow { margin: 0 0 5px; text-transform: uppercase; letter-spacing: .12em; font-size: .72rem; font-weight: 800; color: var(--brand); }
 .tool-phenologie .hero-card .eyebrow { color: rgba(255,255,255,.9); }
 .tool-phenologie .tool-main { display: grid; gap: 18px; }
@@ -87,9 +81,7 @@
   font-size: .78rem; background: var(--brand-soft); color: var(--brand-dark); border: 1px solid #F0C8D5;
 }
 .tool-phenologie .info-box { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: #FFF6F8; border: 1px solid #F5D3DE; color: #5f3a42; font-size: .82rem; line-height: 1.45; }
-.tool-phenologie .readonly-box { border: 1px solid #F0D4DC; background: #FFF7F9; border-radius: 12px; padding: 14px 15px; }
-.tool-phenologie .readonly-box strong { color: var(--brand-dark); display: block; margin-bottom: 6px; }
-.tool-phenologie .readonly-box p, .tool-phenologie .readonly-box small { margin: 0; color: #5b4a4f; line-height: 1.45; }
+
 .tool-phenologie .readonly-label { display: block; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--brand); font-weight: 800; margin-bottom: 8px; }
 .tool-phenologie .chart-wrap { margin-top: 14px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 8px; }
 .tool-phenologie #gddChart { width: 100%; height: 360px; display: block; }
@@ -102,8 +94,6 @@
 .tool-phenologie .active-card { position: sticky; top: 8px; z-index: 5; }
 .tool-phenologie .view { display: grid; gap: 18px; }
 @media (max-width: 760px) {
-  .tool-phenologie .app-header { padding: 16px 18px; }
-  .tool-phenologie .header-brand { align-items: flex-start; }
   .tool-phenologie .logo { width: 140px; }
   .tool-phenologie .card, .tool-phenologie .hero-card { padding: 16px; border-radius: 15px; }
   .tool-phenologie .grid.two, .tool-phenologie .station-grid, .tool-phenologie .observation-grid, .tool-phenologie .active-summary, .tool-phenologie .hero-stats, .tool-phenologie .chart-metrics { grid-template-columns: 1fr; }
@@ -126,24 +116,9 @@
 }
 .tool-phenologie .model-status strong { display: block; color: var(--brand-dark); margin-bottom: 6px; }
 .tool-phenologie .model-status p { margin: 0; color: #5b4a4f; font-size: .84rem; line-height: 1.48; }
-.tool-phenologie .model-links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; min-width: 210px; }
-.tool-phenologie .model-links a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px;
-  padding: 8px 11px;
-  border-radius: 9px;
-  color: var(--brand-dark);
-  background: var(--brand-soft);
-  border: 1px solid #F0C8D5;
-  font-size: .78rem;
-  font-weight: 800;
-  text-decoration: none;
-}
-.tool-phenologie .model-links a:hover { text-decoration: underline; }
+
 @media (max-width: 760px) {
   .tool-phenologie .model-status { flex-direction: column; }
-  .tool-phenologie .model-links { justify-content: flex-start; min-width: 0; }
 }
 
 .tool-phenologie .active-selectors {
@@ -209,14 +184,13 @@
 .tool-phenologie [data-editable]:disabled { cursor: not-allowed; opacity: .68; }
 .tool-phenologie .readonly-mode .admin-entry,
 .tool-phenologie .readonly-mode .admin-actions { opacity: .75; }
-.tool-phenologie .header-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
 @media (max-width: 760px) {
   .tool-phenologie .active-selectors, .tool-phenologie .active-summary { grid-template-columns: 1fr; }
   .tool-phenologie .location-search-row { grid-template-columns: 1fr; }
   .tool-phenologie .active-card { position: static; }
   .tool-phenologie .chart-tooltip { min-width: 150px; max-width: 220px; }
 }
-
 
 /* Accès rapide à la configuration de la parcelle active */
 .tool-phenologie .active-actions {
@@ -261,25 +235,12 @@
   border-radius: 18px;
   box-shadow: 0 4px 14px rgba(43, 61, 34, .16);
 }
-.tool-phenologie .header-brand { min-width: 0; }
-.tool-phenologie .header-brand > div { min-width: 0; }
-.tool-phenologie .header-actions button { white-space: nowrap; }
 
 @media (max-width: 760px) {
   .tool-phenologie {
     -webkit-tap-highlight-color: transparent;
   }
 
-  .tool-phenologie .app-header {
-    padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
-    gap: 10px;
-    align-items: center;
-  }
-  .tool-phenologie .header-brand {
-    gap: 10px;
-    align-items: center;
-    flex: 1 1 auto;
-  }
   .tool-phenologie .logo {
     width: 54px;
     height: 54px;
@@ -290,21 +251,6 @@
     font-size: 1.45rem;
     line-height: 1.05;
     margin-bottom: 3px;
-  }
-  .tool-phenologie .app-header p {
-    font-size: .72rem;
-    line-height: 1.25;
-    max-width: 220px;
-  }
-  .tool-phenologie .header-actions {
-    gap: 5px;
-    flex: 0 0 auto;
-  }
-  .tool-phenologie .header-actions button {
-    min-height: 40px;
-    padding: 8px 10px;
-    border-radius: 10px;
-    font-size: .78rem;
   }
 
   .tool-phenologie .tool-main {
@@ -482,7 +428,6 @@
     font-size: .73rem;
   }
 
-  
   .tool-phenologie #toast {
     width: calc(100% - 24px);
     max-width: 420px;
@@ -493,7 +438,6 @@
 }
 
 @media (max-width: 390px) {
-  .tool-phenologie .app-header p { display: none; }
   .tool-phenologie .logo { width: 50px; height: 50px; flex-basis: 50px; }
   .tool-phenologie h1 { font-size: 1.35rem; }
   .tool-phenologie .active-summary { grid-template-columns: 1fr; }
@@ -502,101 +446,17 @@
 }
 
 /* ===== Connexion e-mail + mot de passe ===== */
-.tool-phenologie .login-card {
-  min-width: min(520px, 48vw);
-  padding: 10px;
-  border: 1px solid #F0C8D5;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, .92);
-  box-shadow: 0 5px 16px rgba(96, 34, 49, .07);
-}
-.tool-phenologie .login-form {
-  display: grid;
-  grid-template-columns: minmax(150px, 1fr) minmax(140px, 1fr) auto;
-  gap: 8px;
-  align-items: end;
-}
-.tool-phenologie .login-form label {
-  font-size: .72rem;
-  gap: 4px;
-}
-.tool-phenologie .login-form input {
-  min-height: 40px;
-  padding: 8px 10px;
-  font-size: .85rem;
-}
-.tool-phenologie .login-form button {
-  min-height: 40px;
-  padding: 8px 13px;
-}
-.tool-phenologie .login-status {
-  margin: 6px 2px 0 !important;
-  font-size: .72rem;
-  color: var(--muted) !important;
-}
-.tool-phenologie .logged-in-box {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.tool-phenologie .logged-in-box span {
-  display: block;
-  color: var(--brand);
-  font-size: .68rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: .04em;
-}
-.tool-phenologie .logged-in-box strong {
-  display: block;
-  margin-top: 2px;
-  font-size: .8rem;
-  overflow-wrap: anywhere;
-}
+
 .tool-phenologie #otherVarietyField { margin-top: 12px; }
 .tool-phenologie .readonly-mode .tabs { justify-content: stretch; }
 
-@media (max-width: 900px) {
-  .tool-phenologie .app-header {
-    align-items: flex-start;
-  }
-  .tool-phenologie .login-card { min-width: 0; width: 100%; }
-  .tool-phenologie .login-form { grid-template-columns: 1fr 1fr; }
-  .tool-phenologie .login-form button { grid-column: 1 / -1; width: 100%; }
-}
-
 @media (max-width: 760px) {
-  .tool-phenologie .app-header {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .tool-phenologie .header-actions {
-    width: 100%;
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: start;
-  }
-  .tool-phenologie .login-card { width: 100%; padding: 9px; }
-  .tool-phenologie .login-form {
-    grid-template-columns: 1fr 1fr;
-    gap: 7px;
-  }
-  .tool-phenologie .login-form label { font-size: .7rem; }
-  .tool-phenologie .login-form input { min-height: 44px; font-size: 16px; }
-  .tool-phenologie .login-form button { grid-column: 1 / -1; min-height: 44px; }
-  .tool-phenologie .logged-in-box { align-items: stretch; }
-  .tool-phenologie .logged-in-box button { flex: 0 0 auto; }
   .tool-phenologie .readonly-mode .tabs { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 480px) {
-  .tool-phenologie .header-actions { grid-template-columns: 1fr; }
-  .tool-phenologie .login-form { grid-template-columns: 1fr; }
-  .tool-phenologie .login-form button { grid-column: auto; }
   .tool-phenologie #installBtn { width: 100%; }
 }
-
 
 /* Bandeau commun SAM — identique à SAM Tavelure / SAM Piégeage */
 .tool-phenologie .active-card { top: 102px; }
@@ -609,7 +469,6 @@
   .tool-phenologie .active-card { top: 8px; }
 }
 
-
 /* Parcelle active : ne reste pas figée pendant le défilement */
 .tool-phenologie .active-card {
   position: static !important;
@@ -621,7 +480,6 @@
 .tool-phenologie button, .tool-phenologie select, .tool-phenologie input { touch-action: manipulation; }
 
 @media (max-width: 720px) {
-
   .tool-phenologie .tool-main {
     gap: 10px;
   }
@@ -758,50 +616,15 @@
 }
 
 /* ===== Bandeau SAM Phénologie aligné sur SAM Tavelure ===== */
-.tool-phenologie .mobile-only { display: none; }
-.tool-phenologie .app-brand-logo { object-fit: contain; }
 
 @media (min-width: 721px) {
   .tool-phenologie #installCard { display: none !important; }
 }
 
-@media (max-width: 720px) {
-  .tool-phenologie .mobile-only { display: inline-flex; }
-  .tool-phenologie #installCard.mobile-only { display: block; }
-}
-
-
 /* ===== Connexion : disposition strictement alignée sur SAM Tavelure ===== */
 /* Ordinateur : l'encart de connexion reste à droite du bandeau. */
-@media (min-width: 721px) {
-
-  .tool-phenologie .mobile-only.auth-toggle-button {
-    display: none !important;
-  }
-}
 
 /* Téléphone : copie du positionnement/comportement SAM Tavelure. */
-@media (max-width: 720px) {
-  .tool-phenologie .mobile-only { display: block; }
-  .tool-phenologie .mobile-only.hidden { display: none !important; }
-
-  .tool-phenologie .mobile-only.auth-toggle-button {
-    display: inline-flex !important;
-    align-items: center;
-    justify-content: center;
-    width: 48px;
-    min-width: 48px;
-    height: 48px;
-    min-height: 48px;
-    padding: 0;
-    margin-left: auto;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    box-shadow: 0 5px 14px rgba(92, 7, 32, .24);
-    overflow: hidden;
-  }
-}
 
 /* Observation terrain : date + stade + pourcentage + action */
 .tool-phenologie .observation-grid {
